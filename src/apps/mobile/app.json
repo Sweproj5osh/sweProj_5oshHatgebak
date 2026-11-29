@@ -5,6 +5,10 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "plugins": ["expo-status-bar"]
+    "plugins": [
+      "expo-status-bar",
+      ["expo-camera", { "cameraPermission": "Allow 5osh Hatgebak to scan parking codes.", "recordAudioAndroid": false, "barcodeScannerEnabled": true }],
+      ["expo-location", { "locationWhenInUsePermission": "Allow 5osh Hatgebak to find nearby parking." }]
+    ]
   }
 }

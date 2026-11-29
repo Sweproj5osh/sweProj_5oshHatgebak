@@ -1,3 +1,4 @@
+import { createDriverClient } from '../driver/driver-client';
 import { describe, expect, it } from 'vitest';
 import { composeTestServer } from '../../../server/test-support/compose-test-application';
 import { TEST_ADDRESS, TEST_TOKEN_SECRET } from '../../../server/test-support/test-helpers';
@@ -19,7 +20,8 @@ const CHAIR = { personId: 'chair-1', role: 'chair' } as const;
 
 function buildStack(drops: AnswerDrops = { remaining: 0 }) {
   const app = composeTestServer({ tokenSecret: TEST_TOKEN_SECRET, clock: new FixedClock(new Date('2026-11-06T12:00:00Z')) });
-  const api = new HttpDriverAuthApi({ handle: answerDroppingHandle(fromAddress(app.handle, TEST_ADDRESS), drops) });
+  const handle = answerDroppingHandle(fromAddress(app.handle, TEST_ADDRESS), drops);
+  const api = new HttpDriverAuthApi({ handle });
 
   let serial = 1;
   const client = new DriverSignInClient({
@@ -56,7 +58,7 @@ function buildStack(drops: AnswerDrops = { remaining: 0 }) {
     return (await app.moduleDependencies.accounts.personalData.ownCars(await driverId())).length;
   }
 
-  return { client, audit: app.audit, signIn, lastCodeSentTo, codesSent, signInEntries, driverId, carsSaved };
+  return { handle, client, audit: app.audit, signIn, lastCodeSentTo, codesSent, signInEntries, driverId, carsSaved };
 }
 
 describe('D1 Driver App sign-in and cars over the HTTP entry point', () => {
@@ -70,6 +72,18 @@ describe('D1 Driver App sign-in and cars over the HTTP entry point', () => {
     expect(await client.listCars()).toEqual({ ok: true, value: [] });
 
     console.log(`D1 report: taps to sign in = ${client.tapsToSignIn()}`);
+  });
+
+  it('loads saved cars and ticket history through the driver workspace after sign-in', async () => {
+    const { handle, client, signIn } = buildStack();
+    await signIn();
+    const token = client.token();
+    if (!token) throw new Error('Expected a driver session');
+
+    const workspace = createDriverClient(handle, token, () => 'driver-workspace-save-car');
+    await workspace.saveCar('ABC 123');
+    expect(await workspace.cars()).toEqual([{ carRef: expect.any(String), plate: 'ABC123' }]);
+    expect(await workspace.tickets()).toEqual([]);
   });
 
   it('goes through the pipeline, not around it: both sign-in steps leave an anonymous, redacted audit entry (P3)', async () => {

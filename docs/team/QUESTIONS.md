@@ -139,3 +139,8 @@ what the branch does today so the decision can be checked against running code, 
     entry. Harmless in practice (the entry is the last step and the in-memory append cannot fail); gone once his stores
     join the transaction.
     Decided: accepted until Lino's ADR-13 fix lands.
+
+## Pending sign-in work
+
+- [ ] Agree on no-cost delivery for real one-time sign-in codes. The server currently records codes in memory.
+- [ ] Remove the development-only empty-code driver preview after device testing.

@@ -1,3 +1,4 @@
+import { createDriverClient, siteFromCode } from '../driver/driver-client';
 import { describe, expect, it } from 'vitest';
 import type { TestApplicationOptions } from '../../../server/test-support/compose-test-application';
 import { readRequest, TEST_TOKEN_SECRET, testApplication, tokenFor } from '../../../server/test-support/test-helpers';
@@ -23,7 +24,8 @@ async function buildStack(drops: AnswerDrops = { remaining: 0 }, moduleDependenc
   const clock = new FixedClock(START);
   const prices = await priceListFor(['site-1', 'site-2']);
   const app = testApplication({ tokenSecret: TEST_TOKEN_SECRET, clock, moduleDependencies: { prices, ...moduleDependencies } });
-  const api = new HttpTicketScanApi({ handle: answerDroppingHandle(app.handle, drops), token: () => tokenFor('driver') });
+  const handle = answerDroppingHandle(app.handle, drops);
+  const api = new HttpTicketScanApi({ handle, token: () => tokenFor('driver') });
   let requestSerial = 1;
   const client = new DriverScanClient({ api, createRequestId: () => `scan-req-${String(requestSerial++).padStart(4, '0')}` });
   const driverEntries = async () => (await app.audit.readByScope({ personId: DRIVER_OF_THE_TOKEN, role: 'driver' })).map((entry) => entry.operation);
@@ -32,7 +34,8 @@ async function buildStack(drops: AnswerDrops = { remaining: 0 }, moduleDependenc
     const answer = await app.handle(readRequest('/sites/:siteId/free-spaces', tokenFor('driver'), { siteId }));
     return STAND_IN_CAPACITY - Number((answer.body as { freeSpaces: number }).freeSpaces);
   };
-  return { client, clock, driverEntries, openTicketsAt };
+  const workspace = createDriverClient(handle, tokenFor('driver'), () => `driver-workspace-${requestSerial++}`);
+  return { client, clock, driverEntries, openTicketsAt, workspace };
 }
 
 describe('D3 Driver App scanning over the HTTP entry point, against Karim\'s composed ticketing operations', () => {
@@ -81,6 +84,21 @@ describe('D3 Driver App scanning over the HTTP entry point, against Karim\'s com
     expect(client.activeTicket()).toBeUndefined();
     expect(await openTicketsAt('site-1')).toBe(0);
     expect(await driverEntries()).toEqual(['ticketing.openTicket', 'ticketing.closeTicket']);
+  });
+
+  it('recovers a lost entry response and shows the closed ticket in workspace history', async () => {
+    const { workspace, clock, openTicketsAt } = await buildStack({ remaining: 1 });
+
+    await expect(workspace.open('site-1', CAR, 'entry-site-1')).rejects.toThrow();
+    const opened = await workspace.open('site-1', CAR, 'entry-site-1');
+    expect(await openTicketsAt('site-1')).toBe(1);
+    clock.advanceByMilliseconds(30 * 60 * 1000);
+
+    await workspace.close(opened.ticketId, 'exit-site-1');
+    expect(await workspace.tickets()).toMatchObject([
+      { ticketId: opened.ticketId, state: 'closed', fee: TEST_PRICE.firstHourFee },
+    ]);
+    expect(await openTicketsAt('site-1')).toBe(0);
   });
 
   it('shows a forged code as the server refusal and leaves no ticket and no audit entry', async () => {
@@ -136,4 +154,11 @@ describe('D3 Driver App scanning over the HTTP entry point, against Karim\'s com
     expect(await client.scanEntry(scanAt('site-1'))).toEqual({ ok: false, error: 'not signed in' });
     expect(await openTicketsAt('site-1')).toBe(0);
   });
+});
+
+it('extracts the site hint from a printed code without validating its signature', () => {
+  const site = 'موقف-1';
+  const encoded = Buffer.from(site, 'utf8').toString('base64url');
+  expect(siteFromCode(`SAYES1.entry.${encoded}.signature`)).toBe(site);
+  expect(siteFromCode('invalid')).toBe('');
 });

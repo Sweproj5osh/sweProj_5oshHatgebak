@@ -8,12 +8,12 @@ import { Button, styles } from './controls';
 
 export type Session = { mode: Mode; token: string };
 
-export function SignIn({ address, mode, arabic, onSession }: {
-  address: string; mode: Mode; arabic: boolean; onSession: (session: Session) => void;
+export function SignIn({ address, mode, arabic, onSession, onDriverPreview }: {
+  address: string | undefined; mode: Mode; arabic: boolean; onSession: (session: Session) => void; onDriverPreview: (() => void) | undefined;
 }) {
-  const client = useMemo(() => new DriverSignInClient({
+  const client = useMemo(() => address ? new DriverSignInClient({
     api: new HttpDriverAuthApi({ handle: fetchHandle(address) }), createRequestId: randomUUID,
-  }), [address]);
+  }) : undefined, [address]);
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
@@ -21,12 +21,24 @@ export function SignIn({ address, mode, arabic, onSession }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<'connection' | 'refused' | 'role' | 'unexpected' | undefined>();
   const submit = async () => {
+    if (onDriverPreview && sent && code.trim() === '') {
+      onDriverPreview();
+      return;
+    }
+    if (onDriverPreview && !sent && !client) {
+      setSent(true);
+      return;
+    }
+    if (!client) {
+      setError('connection');
+      return;
+    }
     setBusy(true);
     setError(undefined);
     try {
       if (!sent) {
         const result = await client.submitPhone(phone);
-        if (result.ok) setSent(true);
+        if (result.ok || (onDriverPreview && result.error === 'connection lost')) setSent(true);
         else setError(result.error === 'connection lost' ? 'connection' : 'refused');
         return;
       }
@@ -56,6 +68,7 @@ export function SignIn({ address, mode, arabic, onSession }: {
         editable={!busy} value={password} onChangeText={setPassword} />
     </>}
     <Button disabled={busy} label={sent ? (arabic ? 'تسجيل الدخول' : 'Sign in') : (arabic ? 'إرسال الرمز' : 'Send code')} onPress={submit} />
+    {onDriverPreview && sent && <Text>{arabic ? 'اترك الرمز فارغًا لمعاينة واجهة السائق.' : 'Leave the code empty to preview the driver screens.'}</Text>}
     {error && <Text accessibilityLiveRegion="polite">{messages[error][arabic ? 'ar' : 'en']}</Text>}
   </>;
 }

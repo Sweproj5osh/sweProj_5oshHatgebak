@@ -7,7 +7,7 @@ with its reasons, is in [docs/rules/ARCHITECTURE_RULES.md](docs/rules/ARCHITECTU
 
 ## Mobile app and admin web shell
 
-Mahinour owns the interface foundation in `src/apps/mobile`. Mobile opens with a role picker. The browser opens committee sign-in. Both have an English/Arabic switch. The four mode home screens are empty extension points for the team.
+Mahinour owns the interface foundation in `src/apps/mobile`. Mobile opens with a role picker. The browser opens committee sign-in. Both have an English/Arabic switch. The driver workspace includes saved cars, nearby parking, ticket history, code scanning, receipts and privacy controls. The other mode home screens are extension points for the team.
 
 From the repository root on Node.js 24, run `npm ci` and then `npm start --workspace @5osh-hatgebak/mobile`. Open the development server on your phone or emulator. To open the admin shell in a browser, run `npm run web --workspace @5osh-hatgebak/mobile`. See the [Expo walkthrough](docs/setup/mobile-app.md) for sign-in setup and how to add a screen.
 
@@ -73,7 +73,7 @@ test (`src/server/http/audit-coverage.test.ts`) then checks every registered wri
 
 ## Where to read more
 - [docs/rules/ARCHITECTURE_RULES.md](docs/rules/ARCHITECTURE_RULES.md): the binding rules, the nine lettered rules A–I, the fitness functions.
-- [docs/adr/](docs/adr/README.md): the Architecture Decision Records (ADR-01 to ADR-25).
+- [docs/adr/](docs/adr/README.md): the Architecture Decision Records (ADR-01 to ADR-26).
 - [docs/archive/TEAM_TASKS.md](docs/archive/TEAM_TASKS.md): historical sprint tasks and measurements.
 - [docs/pdf/UML_Component_Architecture_V3_diagrams.pdf](docs/pdf/UML_Component_Architecture_V3_diagrams.pdf): the component diagrams.
 - [AGENTS.md](AGENTS.md): instructions for AI coding agents working here.
