@@ -5,7 +5,7 @@
     "lib": ["ES2023", "DOM"],
     "types": [],
     "paths": {
-      "@sayes/shared-client/*": ["../shared-client/*"]
+      "@5osh-hatgebak/shared-client/*": ["../shared-client/*"]
     }
   },
   "include": ["**/*.ts", "**/*.tsx", "../shared-client/**/*.ts"],

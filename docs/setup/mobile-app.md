@@ -1,35 +1,26 @@
-# The app: one Expo app for every role
+# Run the 5osh Hatgebak app
 
-The app lives at `src/apps/mobile` (ADR-17, ADR-18): an Expo (React Native) project, the npm workspace `@sayes/mobile`.
-The first screen asks who is signing in (driver, attendant, inspector, committee); the choice only selects the sign-in
-flow. The server decides who the person is and what they may do (Rule A): the app displays and collects, nothing more.
+Expo runs the React Native project in `src/apps/mobile`. From the repository root, using Node.js 24:
 
-## What is in it
-| File | Holds |
-|---|---|
-| `package.json` | The workspace: `expo`, `react`, `react-native`, `expo-crypto`, `expo-status-bar` (ADR-20), at the versions of Expo SDK 58 |
-| `app.json` | The app's name and plugins |
-| `metro.config.js` | Expo's bundler defaults, plus the two folders outside the app it bundles: `src/apps/shared-client` and `src/server/shared` |
-| `tsconfig.json` | Expo's TypeScript base plus the project's strict options, and the alias `@sayes/shared-client/*` |
-| `index.ts`, `src/App.tsx` | The role screen and the phone-and-code sign-in, through the shared client |
-| `src/server-address.ts` | The server's HTTPS address, from `EXPO_PUBLIC_API_URL` |
-
-## The shared client
-`src/apps/shared-client` is the one HTTP client library. The app imports it as `@sayes/shared-client/...`; the
-server-side tests import it by relative path and run it against the real pipeline. `fetch-handle.ts` is the app's
-transport: HTTPS only, the method, path, query, headers and JSON body as the server expects them. Request ids come from
-`expo-crypto`'s `randomUUID`, because the phone's JavaScript engine has no `crypto.randomUUID`.
-
-## Running it
 ```bash
-npm ci                                              # once, at the repository root: installs the server and the app
-cd src/apps/mobile
-EXPO_PUBLIC_API_URL=https://<your machine>:3000 npx expo start   # then open it in a simulator, an emulator or Expo Go
-npm run typecheck                                   # the app and the shared client, without Node types
-npm run bundle                                      # what CI runs: a full Android bundle
+npm ci
+npm start --workspace @5osh-hatgebak/mobile
 ```
-The server must run over HTTPS (`docs/setup/https.md`), and the phone or simulator must trust its certificate.
 
-## Not built yet
-The committee's sign-in with a password (task D8) and every role's own screens (tasks D1 to D9) are Area 5's tasks.
-Whether the app gets a web build for committee work on a laptop is an open question (ADR-18).
+Scan the terminal code with a compatible Expo Go app on the same wireless network, or press **a** with an Android emulator running. Leave the terminal open. Edit the heading in `src/apps/mobile/src/App.tsx` and save to see the change on the device. Press **Ctrl+C** in the terminal to stop.
+
+Choose a role, switch to العربية and return to the picker. The switch changes both the labels and the layout direction within the running app. For the committee browser shell, run `npm run web --workspace @5osh-hatgebak/mobile`. The browser opens directly to Committee. Dashboard features belong to the dashboard team.
+
+## Connect sign-in
+
+You can view the entry screen without a server. To sign in, start the [HTTPS server](https.md), trust its certificate on the device and set `EXPO_PUBLIC_API_URL` to its reachable HTTPS origin before starting Expo. On a physical phone, localhost is the phone itself. Restart Expo after changing the address. A committee account also needs its password. For a live browser login, serve the browser build and the server routes behind the same HTTPS origin. A separately hosted development page needs an explicitly permitted cross-origin connection.
+
+The sign-in response supplies the role and an opaque token. The app keeps the session in memory. Sign out or reload to discard it. The server checks every protected request.
+
+## Add a screen
+
+A React component is a function that returns elements such as React Native's `Text` and `View`. Start in `src/apps/mobile/src/features/<name>/`. Export your component and import it in `src/apps/mobile/src/registry.ts`. Add one entry with a unique key, a role, English and Arabic titles, and the component. The shell lists that entry only in the matching signed-in mode. Components receive the current language and session token. Call the shared client for server data.
+
+## Check the project
+
+Run `npm run typecheck` from the repository root. Run `npm run bundle --workspace @5osh-hatgebak/mobile` for Android and `npm run bundle:web --workspace @5osh-hatgebak/mobile` for the browser export.

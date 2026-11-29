@@ -81,7 +81,7 @@ async function signedInOutcome(attempt: Promise<Result<SignedIn, SignInRefusal>>
     return { response: refuse(SIGN_IN_REFUSAL_STATUS[signedIn.error], signedIn.error) };
   }
   const { token, personId, registered } = signedIn.value;
-  return { response: respond(registered ? 201 : 200, { token }), audit: { subjectPersonIds: [personId], references: { personId } } };
+  return { response: respond(registered ? 201 : 200, { token, role: signedIn.value.role }), audit: { subjectPersonIds: [personId], references: { personId } } };
 }
 
 async function seedSampleSignIn(database: TableAccess, signInCodeSecret: string): Promise<void> {

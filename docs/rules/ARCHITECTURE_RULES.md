@@ -1,8 +1,7 @@
 # Architecture rules and restrictions
 
 This file binds every person and every AI coding agent working in this repository. Read it before writing a line.
-The reasons behind each rule are in `docs/adr/` (fifteen Architecture Decision Records) and the task list is in
-`docs/team/TEAM_TASKS.md`. When this file and a pull request disagree, this file wins until the team changes it
+The decision records are in `docs/adr/`. The Parking System Team Work Plan sets current assignments. When this file and a pull request disagree, this file wins until the team changes it
 through a new decision record (ADR-24).
 
 ## 1. What the system is
@@ -27,7 +26,7 @@ Privacy (Law 151 of 2020) is a constraint, obeyed not ranked. Performance, scala
 - Free tools only, with no credit card. A provider is chosen only after its free tier is verified on the vendor's page.
 - Personal data (names, phones, plates) is collected minimally, stored apart, retained for a set period and erasable.
 - Phones are cheap and the signal is weak: no heavy client work, no assumption of a stable connection.
-- English only for now; no Arabic-language processing in version one.
+- The app offers English and Arabic with right-to-left layout for Arabic.
 
 ## 4. The two deployable units (ADR-03, ADR-04)
 - **Unit 1, the main system:** one modular monolith, run as stateless copies behind a load balancer, one PostgreSQL
@@ -35,7 +34,7 @@ Privacy (Law 151 of 2020) is a constraint, obeyed not ranked. Performance, scala
 - **Unit 2, the AI Assistant service:** a separate small service with its own database. It calls unit 1 through the
   public interface with the driver's own token, never a staff token. If it fails, nothing else fails.
 
-## 5. The five area modules, their fourteen components and their owners (ADR-02, ADR-16)
+## 5. The five area modules, their fourteen components and their original owners (ADR-02, ADR-16)
 | Component (under `src/server/modules/`) | Public interfaces | Owner | Set |
 |---|---|---|---|
 | `identity-and-registry/accounts-and-access-control` | `Authorization`, `PersonalData` | Lino (Teammate A) | must stay on |
@@ -58,7 +57,7 @@ Privacy (Law 151 of 2020) is a constraint, obeyed not ranked. Performance, scala
 ## 6. Module boundaries
 - A component exposes what its `index.ts` exports. Code in one component should import another component only through
   that `index.ts`; review checks it (the build check F2 was dropped by ADR-16).
-- You write only inside the modules you own. Changes to another owner's module go through that owner.
+- Follow the work slices in the current team plan. Coordinate shared contract changes with the affected teammates.
 - Shared code lives in `src/server/shared/` and holds no business rule: identifiers, results, request ids, clock, events,
   unit of work, the operation contract and body schema, the rate-limiter port, the token-issuer port, the keyed serial
   queue. A module never imports
@@ -166,9 +165,8 @@ adapters in `src/server/adapters/postgres/`; every test run needs a real Postgre
 `src/apps/mobile`, an npm workspace (ADR-17, ADR-18). Formatting and naming follow the code already in the repository.
 
 ## 12. How to work: branches, pull requests, review
-1. Branch from `main`: `area-<letter>/<task-id>-<short-name>` (for example `area-c/c9-deposit-receipt`).
-2. One task per pull request where possible. The description states: the task id, how to test it (commands), and the
-   numbers the task asks you to report.
+1. Branch from `main` with a descriptive feature name.
+2. Open a pull request for a reviewable slice of the team plan. Describe the change and how to verify it.
 3. `npm test` and `npm run fitness` are green on the branch; the continuous-integration run on the pull request is
    green.
 4. One review by a teammate other than the author, then merge by squash (ADR-24). Nobody merges their own pull request
@@ -176,8 +174,7 @@ adapters in `src/server/adapters/postgres/`; every test run needs a real Postgre
 5. A pull request that changes a rule in this file or in `docs/adr/` is refused until the decision record exists.
 
 ## 13. Definition of done, for every task
-Every "Test it by" step in `docs/team/TEAM_TASKS.md` passes, as an automated test where possible; the "Report" numbers are
-in the pull request; tests and fitness functions are green; one review by another teammate.
+Verify the agreed work slice, record the test and fitness results, and obtain a teammate review.
 
 ## 14. The fitness functions
 Static, in `npm run fitness` (ADR-16): F1 Prices imports nothing outside itself · F10 no plate, phone or name column

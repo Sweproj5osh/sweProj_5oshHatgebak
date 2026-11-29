@@ -1,5 +1,7 @@
 # Team task sheet — Street Parking Management System
 
+> Historical sprint document. Use the Parking System Team Work Plan for current assignments and delivery order.
+
 Written 4 November 2026 by Zeyad Khaled from the decisions in `docs/adr/` and
 `uml/architecture_walkthrough_decisions.md` section 16. Deadline 1 December 2026.
 
@@ -159,7 +161,7 @@ notifications, photo evidence, complaints, inspections, ratings and disputes, an
 
 ---
 
-## Restructure (25 November 2026, `docs/team/RESTRUCTURE_PLAN.md`)
+## Restructure (25 November 2026, `docs/archive/RESTRUCTURE_PLAN.md`)
 A structural change only: no business rule, calculation, refusal, state transition, permission, audit behaviour or
 validation changes, and no test's expected values are edited. Records: ADR-16 to ADR-22.
 

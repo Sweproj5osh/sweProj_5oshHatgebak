@@ -25,4 +25,4 @@ team does not hold that arrangement: Zeyad Khaled is a teammate, not the archite
 
 ## Related
 Supersedes the governance parts of `docs/rules/ARCHITECTURE_RULES.md` (the header, sections 12, 13 and 16) and of
-`docs/team/TEAM_TASKS.md` (rule 6). Changes the status lines of ADR-01 to ADR-23.
+`docs/archive/TEAM_TASKS.md` (rule 6). Changes the status lines of ADR-01 to ADR-23.

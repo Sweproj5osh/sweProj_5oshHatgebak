@@ -13,7 +13,7 @@ the repository had a place for it. Documents were spread over the root, `adr/`, 
   the fitness functions, `db/` and `demo/`; `src/apps/mobile/tsconfig.json` checks the app and the shared client
   without Node types.
 - `src/apps/shared-client` stays a folder of the root package. Server-side tests import it by relative path; the app
-  imports it through the path alias `@sayes/shared-client/*`, and the Metro bundler watches the folder.
+  imports it through the path alias `@5osh-hatgebak/shared-client/*`, and the Metro bundler watches the folder.
 - Every document lives under `docs/`. `README.md`, `AGENTS.md` and `CLAUDE.md` stay at the root because tools load
   them from there; `.github/pull_request_template.md` stays where GitHub loads it.
 
