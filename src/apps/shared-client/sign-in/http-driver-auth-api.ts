@@ -5,7 +5,8 @@
  * routes are the owner's to choose.
  */
 import type { RequestId } from '../../../server/shared/request-id';
-import { asRecord, requiredList, requiredString } from '../server-answer';
+import { ALL_ROLES } from '../../../server/shared/identifiers';
+import { requiredWord, asRecord, requiredList, requiredString } from '../server-answer';
 import { asTransportFailureIfServerFailed, ServerCall, ServerRefusedError, UNAUTHORIZED, type EntryPointHandle } from '../server-call';
 import {
   DriverAuthRefusedError,
@@ -33,10 +34,11 @@ export class HttpDriverAuthApi implements DriverAuthApi {
     await this.server.write(DRIVER_REQUEST_CODE_PATH, requestId, { phone }).catch(rethrowAsDriverAuthRefusal);
   }
 
-  async signIn(phone: string, code: string, requestId: RequestId): Promise<SignInSuccess> {
-    const answer = await this.server.write(DRIVER_SIGN_IN_PATH, requestId, { phone, code }).catch(rethrowAsDriverAuthRefusal);
+  async signIn(phone: string, code: string, requestId: RequestId, password?: string): Promise<SignInSuccess> {
+    const answer = await this.server.write(password === undefined ? DRIVER_SIGN_IN_PATH : '/committee-sessions', requestId,
+      password === undefined ? { phone, code } : { phone, code, password }).catch(rethrowAsDriverAuthRefusal);
     this.token = requiredString(answer, 'token');
-    return { token: this.token };
+    return answer['role'] === undefined ? { token: this.token } : { token: this.token, role: requiredWord(answer, 'role', ALL_ROLES) };
   }
 
   async saveCar(plate: string, requestId: RequestId): Promise<readonly string[]> {

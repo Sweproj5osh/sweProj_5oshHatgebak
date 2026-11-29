@@ -35,7 +35,7 @@ function buildStack(drops: AnswerDrops = { remaining: 0 }) {
     const code = lastCodeSentTo(PHONE_AS_THE_SERVER_KEEPS_IT);
     expect(code).toBeDefined();
     const result = await client.submitCode(code ?? '');
-    expect(result.ok).toBe(true);
+    expect(result).toMatchObject({ ok: true, value: { role: "driver" } });
   }
 
   async function signInEntries() {

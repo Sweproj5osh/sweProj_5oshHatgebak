@@ -5,7 +5,7 @@
 ## Context
 Fourteen module folders, each split into `public.ts` and `internal/`, plus thirteen fitness functions, several of
 which only guard folder boundaries, are more separation than a five-person team needs. Ownership is already by area
-(`docs/team/TEAM_TASKS.md`): one owner per area, several modules per owner.
+(`docs/archive/TEAM_TASKS.md`): one owner per area, several modules per owner.
 
 ## Decision
 - The server code lives under `src/server/`. Business code is grouped into five area modules under

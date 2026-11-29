@@ -7,7 +7,7 @@ becomes harder), Related (the decisions it depends on). Status is Accepted unles
 ADR-01 to ADR-12 were written by Zeyad Khaled on 4 November 2026, one question at a time, following the
 eleven-question walkthrough recorded in `uml/architecture_walkthrough_decisions.md`, section 16. ADR-13 to ADR-15 were
 decided on 7 November 2026, the review day of the teammates' first pull requests (section 17, P1 to P3). ADR-16 to
-ADR-22 record the restructure of 25 November 2026 (`docs/team/RESTRUCTURE_PLAN.md`). Ranked
+ADR-22 record the restructure of 25 November 2026 (`docs/archive/RESTRUCTURE_PLAN.md`). Ranked
 qualities are from ADR-01.
 
 | # | Decision |
@@ -36,3 +36,4 @@ qualities are from ADR-01.
 | [ADR-22](ADR-22-rest-routes-and-https.md) | Resource-style REST routes, one controller per resource, HTTPS only |
 | [ADR-23](ADR-23-site-lock-on-opening.md) | The PostgreSQL ticket store locks the site while it opens a ticket |
 | [ADR-24](ADR-24-the-team-decides.md) | The team decides; any other teammate's review merges a pull request |
+| [ADR-25](ADR-25-admin-web-shell.md) | Mobile role screens, committee browser shell and English/Arabic interface |

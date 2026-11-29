@@ -6,9 +6,11 @@
  * interface. The app only carries them to the screen; it never decides them (Rule A). The token is an opaque string
  * the server issued: the app stores it and sends it back, and never reads what is inside.
  */
+import type { Role } from '../../../server/shared/identifiers';
 import type { RequestId } from '../../../server/shared/request-id';
 
 export interface SignInSuccess {
+  readonly role?: Role;
   readonly token: string;
 }
 
@@ -61,7 +63,7 @@ export class DriverAuthRefusedError extends Error {
 
 export interface DriverAuthApi {
   requestCode(phone: string, requestId: RequestId): Promise<void>;
-  signIn(phone: string, code: string, requestId: RequestId): Promise<SignInSuccess>;
+  signIn(phone: string, code: string, requestId: RequestId, password?: string): Promise<SignInSuccess>;
   /** Saves the plate, then returns the driver's plates exactly as the server stores them. */
   saveCar(plate: string, requestId: RequestId): Promise<readonly string[]>;
   listCars(): Promise<readonly string[]>;

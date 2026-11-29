@@ -193,6 +193,7 @@ export type PasswordRefusal = 'not a committee member' | 'not allowed' | 'passwo
 
 /** A fresh token and the person it names, so the sign-in's audit entry can name its subject; `registered` when the sign-in created the driver. */
 export interface SignedIn {
+  readonly role: Role;
   readonly token: string;
   readonly personId: PersonId;
   readonly registered: boolean;

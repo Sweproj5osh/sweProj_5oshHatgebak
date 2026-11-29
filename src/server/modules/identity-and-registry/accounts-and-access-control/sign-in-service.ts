@@ -161,7 +161,7 @@ export class SignInService implements SignIn {
     const token = this.dependencies.tokenIssuer.issue(
       districtId === undefined ? { personId, role: person.role } : { personId, role: person.role, districtId },
     );
-    return succeed({ token, personId, registered });
+    return succeed({ token, personId, registered, role: person.role });
   }
 
   private get database(): TableAccess {

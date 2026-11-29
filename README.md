@@ -1,9 +1,17 @@
-# Street Parking Management System (Cairo)
+# 5osh Hatgebak
 
 A street parking management system for Cairo: a driver scans a site code to park, pays the committee's published
 price, and gets a receipt; the governorate committee stays in control of prices and licences, and every visit,
 payment, price change and decision leaves a record nobody can quietly alter. Every rule that binds this repository,
 with its reasons, is in [docs/rules/ARCHITECTURE_RULES.md](docs/rules/ARCHITECTURE_RULES.md); read that file first.
+
+## Mobile app and admin web shell
+
+Mahinour owns the interface foundation in `src/apps/mobile`. Mobile opens with a role picker. The browser opens committee sign-in. Both have an English/Arabic switch. The four mode home screens are empty extension points for the team.
+
+From the repository root on Node.js 24, run `npm ci` and then `npm start --workspace @5osh-hatgebak/mobile`. Open the development server on your phone or emulator. To open the admin shell in a browser, run `npm run web --workspace @5osh-hatgebak/mobile`. See the [Expo walkthrough](docs/setup/mobile-app.md) for sign-in setup and how to add a screen.
+
+The current work plan is **Parking System Team Work Plan** in the team's `teamdocs/` folder. The old area assignments and sprint task numbers are historical. The module table below describes the repository at the restructure.
 
 ## Qualities, ranked
 1. Integrity · 2. Accountability · 3. Reliability and availability · 4. Security. The lower rank gives way in a
@@ -54,8 +62,8 @@ entry and inserting the next. Module owners
 register their operations as `WriteOperation` objects (see `src/server/shared/operation-contract.ts`); the audit-coverage
 test (`src/server/http/audit-coverage.test.ts`) then checks every registered write automatically.
 
-## Rules for everyone (from `docs/team/TEAM_TASKS.md`)
-1. Stay inside your area; use another area only through its `index.ts`.
+## Engineering rules
+1. Follow the work slices in the current team plan. Import other components through their public interfaces.
 2. Every write accepts a client request id; the same id twice gives the same answer and changes the database once.
 3. Every write leaves exactly one audit entry, inside the same transaction; a failed write leaves none.
 4. The apps hold no business rule: they display and collect; the server decides.
@@ -65,8 +73,8 @@ test (`src/server/http/audit-coverage.test.ts`) then checks every registered wri
 
 ## Where to read more
 - [docs/rules/ARCHITECTURE_RULES.md](docs/rules/ARCHITECTURE_RULES.md): the binding rules, the nine lettered rules A–I, the fitness functions.
-- [docs/adr/](docs/adr/README.md): the Architecture Decision Records (ADR-01 to ADR-24).
-- [docs/team/TEAM_TASKS.md](docs/team/TEAM_TASKS.md): every task, its test and its report numbers.
+- [docs/adr/](docs/adr/README.md): the Architecture Decision Records (ADR-01 to ADR-25).
+- [docs/archive/TEAM_TASKS.md](docs/archive/TEAM_TASKS.md): historical sprint tasks and measurements.
 - [docs/pdf/UML_Component_Architecture_V3_diagrams.pdf](docs/pdf/UML_Component_Architecture_V3_diagrams.pdf): the component diagrams.
 - [AGENTS.md](AGENTS.md): instructions for AI coding agents working here.
 - [docs/README.md](docs/README.md): the index of every document.

@@ -1,0 +1,25 @@
+import { DriverHome } from './features/driver/DriverHome';
+import { AttendantHome } from './features/attendant/AttendantHome';
+import { InspectorHome } from './features/inspector/InspectorHome';
+import { CommitteeHome } from './features/committee/CommitteeHome';
+import type { ComponentType } from 'react';
+
+export type Mode = 'driver' | 'attendant' | 'inspector' | 'committee';
+export type Language = 'en' | 'ar';
+export interface ScreenProps {
+  readonly language: Language;
+  readonly token: string;
+}
+interface Screen {
+  readonly key: string;
+  readonly role: Mode;
+  readonly title: Record<Language, string>;
+  readonly component: ComponentType<ScreenProps>;
+}
+
+export const screens: readonly Screen[] = [
+  { key: 'driver-home', role: 'driver', title: { en: 'Driver', ar: 'سائق' }, component: DriverHome },
+  { key: 'attendant-home', role: 'attendant', title: { en: 'Attendant', ar: 'سايس' }, component: AttendantHome },
+  { key: 'inspector-home', role: 'inspector', title: { en: 'Inspector', ar: 'مفتش' }, component: InspectorHome },
+  { key: 'committee-home', role: 'committee', title: { en: 'Committee', ar: 'اللجنة' }, component: CommitteeHome },
+];

@@ -87,17 +87,17 @@ export class DriverSignInClient {
   }
 
   /** Second tap: submit the one-time code. On success the driver is signed in. */
-  async submitCode(code: string): Promise<DriverSignInClientResult<SignInSuccess>> {
+  async submitCode(code: string, password?: string): Promise<DriverSignInClientResult<SignInSuccess>> {
     const phone = this.phone;
     if (phone === undefined) {
       throw new Error('submit the phone number before the code');
     }
 
     this.taps += 1;
-    const requestId = this.signInRequests.idFor(`${phone}\u0000${code}`);
+    const requestId = this.signInRequests.idFor(JSON.stringify([phone, code, password]));
 
     try {
-      const session = await this.api.signIn(phone, code, requestId);
+      const session = await this.api.signIn(phone, code, requestId, password);
       this.session = session;
       this.signInRequests.settle();
       return { ok: true, value: session };

@@ -1,5 +1,7 @@
 # Restructure plan: Sayes street parking (a restructure, not a rewrite)
 
+> Historical sprint document. Use the Parking System Team Work Plan for current assignments and delivery order.
+
 ## Context
 
 The repository works (719 tests pass) but has three problems the team wants fixed:
