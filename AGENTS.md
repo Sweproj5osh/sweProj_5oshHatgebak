@@ -11,3 +11,5 @@
 7. Never add a runtime dependency, name a provider as chosen, accept a timestamp from a client, or touch `audit_log`
    with an update or delete. If a task seems to need one of these, stop and ask the owner; a decision record comes
    first.
+
+For driver changes, follow the device and server verification steps in [the mobile app guide](docs/setup/mobile-app.md).
