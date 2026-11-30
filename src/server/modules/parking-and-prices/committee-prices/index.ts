@@ -34,6 +34,8 @@ export type ApplyVersionOutcome =
 /** Read the committee's prices. Writes come only from Approvals through `applyApprovedVersion` (B3). */
 export interface PriceList {
   versionValidAt(siteId: string, moment: Date): Promise<PriceLookup>;
+  /** Every version the site has had, earliest start first; empty for a site with no price (the price-history reads, team work plan). */
+  versionsFor(siteId: string): Promise<readonly PriceVersion[]>;
   applyApprovedVersion(version: PriceVersion, approvalRequestId: string): Promise<ApplyVersionOutcome>;
 }
 

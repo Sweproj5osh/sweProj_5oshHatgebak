@@ -73,7 +73,11 @@ check, as an unknown path does.
 | cashCustody.confirmDeposit (write; the inspector of the site's zone, ADR-12) | `POST /deposits/:depositId/confirmation` | `POST /example/deposit-confirmations` (the foundation's example) | `…/deposits-controller.ts` | — |
 | cashCustody.rejectDeposit (write; the same inspector, reason mandatory) | `POST /deposits/:depositId/rejection` | new | `…/deposits-controller.ts` | — |
 
+| prices.history (read, open; every version of a site, earliest first, and the one in force now) | `GET /sites/:siteId/prices` | new | `money-and-governance/price-history/index.ts` | — |
+| prices.current (read, open; 404 "no price known" without one) | `GET /sites/:siteId/prices/current` | new | `…/price-history/index.ts` | — |
+| ticketing.frequentSites (read, own; the driver's sites, most visited first, task B16) | `GET /frequent-sites` | new | `parking-and-prices/ticketing/tickets-controller.ts` | — |
+
 Registration order: cash custody's five operations follow the audit log's and precede licensing's; payments' five follow
-licensing's and precede sites' (`composeRegistry`, alphabetical by module). The
+licensing's and precede the price-history reads, which precede sites' (`composeRegistry`, alphabetical by module). The
 reconciliation of pending payments (`payments.settlePendingPayments`) is not a route: it is a scheduled job run as the system actor
 (`src/server/composition/pending-payments-job.ts`).

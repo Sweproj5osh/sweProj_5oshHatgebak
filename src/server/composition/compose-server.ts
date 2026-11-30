@@ -23,6 +23,7 @@ import {
   type PaymentGateway,
   type Payments,
 } from '../modules/money-and-governance/payments/index';
+import { operations as priceHistoryOperations } from '../modules/money-and-governance/price-history/index';
 import { createFeeCalculator, createPriceList, type FeeCalculator, type PriceList, type PriceListOptions } from '../modules/parking-and-prices/committee-prices/index';
 import {
   createLicensingAssignmentAttendance,
@@ -114,6 +115,7 @@ export function composeRegistry(dependencies: ModuleDependencies, additionalOper
     ...cashCustodyOperations(dependencies),
     ...licensingOperations(dependencies),
     ...paymentsOperations(dependencies),
+    ...priceHistoryOperations(dependencies),
     ...sitesOperations(dependencies),
     ...ticketingOperations(dependencies),
     ...foundationOperations,

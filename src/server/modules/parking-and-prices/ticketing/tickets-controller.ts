@@ -116,7 +116,25 @@ const STATUS_FOR_REASON: Readonly<Record<TicketReadReason, number>> = {
  * free-space count is site configuration and open to any valid token.
  */
 export function createReadOperations(reading: TicketReading, counts: TicketCounts): readonly Operation[] {
-  return [history(reading), status(reading), receipt(reading), freeSpaces(counts)];
+  return [history(reading), status(reading), receipt(reading), freeSpaces(counts), frequentSites(reading)];
+}
+
+/**
+ * Frequent places (task B16, Amina's slice of the team work plan): the sites a driver parks at, most often first, for the
+ * assistant and the map. An `own` read: the answer is derived from the actor's own tickets and names no one else.
+ */
+function frequentSites(reading: TicketReading): ReadOperation {
+  return {
+    kind: 'read',
+    name: 'ticketing.frequentSites',
+    method: 'GET',
+    path: '/frequent-sites',
+    allowedRoles: ['driver'],
+    scope: 'own',
+    async handle({ actor, database }) {
+      return { response: respond(200, { siteIds: await reading.frequentSites(database, actor.personId) }) };
+    },
+  };
 }
 
 function history(reading: TicketReading): ReadOperation {
