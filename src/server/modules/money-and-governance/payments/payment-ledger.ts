@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import type { TicketDesk, TicketQuery } from '../../parking-and-prices/ticketing/index';
+import type { ClockedInAttendant, Ticket, TicketPaymentStatus, TicketStore } from '../../parking-and-prices/ticketing/index';
 import type { Clock } from '../../../shared/clock';
 import type { EventPublisher } from '../../../shared/events/event';
-import type { PaymentId, PersonId, SiteId, TicketId } from '../../../shared/identifiers';
+import type { PaymentId, PersonId, TicketId } from '../../../shared/identifiers';
 import type { RequestId } from '../../../shared/request-id';
 import { fail, succeed, type Result } from '../../../shared/result';
 import type { Transaction } from '../../../shared/unit-of-work';
-import type { PaymentGateway, PaymentLedger, PaymentRecord, PayRefusal } from './index';
+import { cairoDay } from './cairo-day';
+import type { CashTickRefusal, CorrectionRefusal, PaymentGateway, PaymentLedger, PaymentRecord, PayRefusal } from './index';
 import type { InFlightAttempts } from './in-flight-attempts';
 import type { PaymentStore, StoredPayment } from './ports';
 import { askProvider, askProviderStatus, type ProviderAnswer } from './provider-answer';
@@ -14,7 +15,7 @@ import { askProvider, askProviderStatus, type ProviderAnswer } from './provider-
 /** The provider gets this long to answer before the attempt stays pending and the driver is told to pay later (P18, C4). */
 export const PROVIDER_TIMEOUT_MILLISECONDS = 8_000;
 
-/** Published after a payment lands, for Notifications, the dashboard and the money check (ADR-07). */
+/** Published after a payment lands, in the app or in cash, for Notifications, the dashboard and the money check (ADR-07). */
 export const TICKET_PAID_TOPIC = 'TicketPaid';
 
 /** What the driver reads when the attempt is pending: the provider has not given its final answer (section 9 of the rules). */
@@ -24,33 +25,39 @@ export interface TicketPaidPayload {
   readonly ticketId: TicketId;
   readonly paymentId: PaymentId;
   readonly amount: number;
+  readonly method: 'app' | 'cash';
   readonly providerReference?: string;
+  readonly attendantId?: PersonId;
 }
 
 export interface PaymentLedgerDependencies {
   readonly gateway: PaymentGateway;
-  readonly ticketDesk: Pick<TicketDesk, 'changePaymentStatus'>;
-  readonly ticketQuery: Pick<TicketQuery, 'ticketStatus'>;
+  readonly tickets: Pick<TicketStore, 'findById'>;
+  readonly ticketDesk: TicketPaymentStatus;
   readonly clock: Clock;
   /** Shared by every ledger of the module: the per-ticket lock outlives one unit of work. */
   readonly inFlight: InFlightAttempts;
 }
 
+/** The refusals a ticket's own state gives, shared by paying in the app and ticking cash. */
+type TicketStateRefusal = 'ticket not closed' | 'nothing to pay' | 'payment pending, try again shortly';
+
 /**
- * The payments ledger for one unit of work (task C2). Paying in the app: ask Ticketing for the ticket, record a
- * pending attempt, charge the provider with the request id as the idempotency key, record the answer on the attempt,
- * mark the ticket paid and publish "ticket paid". The row, the ticket status, the audit entry and the event commit
- * together (Rule E).
+ * The payments ledger for one unit of work (tasks C2, C6, C7). Paying in the app: find the ticket, record a pending
+ * attempt, charge the provider with the request id as the idempotency key, record the answer on the attempt, mark the
+ * ticket paid and publish "ticket paid". Ticking cash: the attendant clocked in at the ticket's site records that the
+ * driver paid in cash; the row is paid at once. The row, the ticket status, the audit entry and the event commit together
+ * (Rule E).
  *
  * One attempt per ticket (P18): an attempt stays `pending` until the provider's final answer, and a ticket with a
- * pending attempt refuses a second charge, whether that attempt is committed (the row) or still in flight in another
- * unit of work (the per-ticket claim in `InFlightAttempts`). The 8-second timer is the ledger's, so every adapter is
- * timed the same way; the attempt row is written before the provider is asked, so a late answer finds its row at
- * reconciliation.
+ * pending attempt refuses a second charge or a cash tick, whether that attempt is committed (the row) or still in
+ * flight in another unit of work (the per-ticket claim in `InFlightAttempts`). The 8-second timer is the ledger's, so
+ * every adapter is timed the same way; the attempt row is written before the provider is asked, so a late answer
+ * finds its row at reconciliation.
  *
- * One charge per request id (task C3) holds at two levels: the entry point answers a repeat from its stored
- * response without calling the ledger, and the ledger itself answers from the row the id already created, so even
- * a caller that bypasses the entry point cannot charge the provider twice for one id.
+ * One charge per request id (task C3) holds at two levels: the entry point answers a repeat from its stored response
+ * without calling the ledger, and the ledger itself answers from the row the id already created, so even a caller
+ * that bypasses the entry point cannot charge the provider, or record a cash tick, twice for one id.
  */
 export class PaymentLedgerService implements PaymentLedger {
   constructor(
@@ -64,26 +71,111 @@ export class PaymentLedgerService implements PaymentLedger {
   async payInApp(requestId: RequestId, ticketId: TicketId, payer: PersonId): Promise<Result<PaymentRecord, PayRefusal>> {
     const alreadyRecorded = await this.store.byRequestId(requestId);
     if (alreadyRecorded !== undefined) {
-      return this.repeatOf(alreadyRecorded, ticketId, payer);
+      return this.repeatOfPay(alreadyRecorded, ticketId, payer);
     }
-    const feeDue = await this.feeDueFor(ticketId, payer);
+    const ticket = await this.dependencies.tickets.findById(this.transaction, ticketId);
+    if (ticket === undefined) {
+      return fail('unknown ticket');
+    }
+    if (ticket.driverRef !== payer) {
+      return fail('not your ticket');
+    }
+    const feeDue = await this.feeDueOn(ticket);
     if (!feeDue.ok) {
       return feeDue;
     }
     if (!this.dependencies.inFlight.claim(ticketId, requestId)) {
       return fail('payment pending, try again shortly');
     }
-    const attempt = await this.recordPendingAttempt(requestId, ticketId, payer, feeDue.value);
+    const attempt = await this.recordPendingAttempt(requestId, ticket, feeDue.value);
     const answer = await askProvider(() => this.dependencies.gateway.charge(feeDue.value, requestId), PROVIDER_TIMEOUT_MILLISECONDS);
     return this.recordAnswer(attempt, answer);
   }
 
-  async tickCash(_requestId: RequestId, _ticketId: TicketId, _attendantId: PersonId): Promise<Result<PaymentRecord, string>> {
-    throw new Error('Cash ticks are built in task C6');
+  async tickCash(requestId: RequestId, ticketId: TicketId, attendant: ClockedInAttendant): Promise<Result<PaymentRecord, CashTickRefusal>> {
+    const alreadyRecorded = await this.store.byRequestId(requestId);
+    if (alreadyRecorded !== undefined) {
+      return alreadyRecorded.ticketId === ticketId && alreadyRecorded.attendantId === attendant.attendantId
+        ? succeed(toRecord(alreadyRecorded))
+        : fail('request id reused for another ticket or payer');
+    }
+    const ticket = await this.dependencies.tickets.findById(this.transaction, ticketId);
+    if (ticket === undefined) {
+      return fail('unknown ticket');
+    }
+    if (attendant.boundSiteId === undefined || attendant.boundSiteId !== ticket.siteId) {
+      return fail('attendant not clocked in at this site');
+    }
+    const feeDue = await this.feeDueOn(ticket);
+    if (!feeDue.ok) {
+      return feeDue;
+    }
+    if (!this.dependencies.inFlight.claim(ticketId, requestId)) {
+      return fail('payment pending, try again shortly');
+    }
+    const now = this.now();
+    const tick: StoredPayment = {
+      paymentId: newPaymentId(),
+      ticketId,
+      siteId: ticket.siteId,
+      driverRef: ticket.driverRef,
+      amount: feeDue.value,
+      method: 'cash',
+      state: 'paid',
+      attendantId: attendant.attendantId,
+      shiftDay: cairoDay(this.dependencies.clock.now()),
+      requestId,
+      recordedAt: now,
+      settledAt: now,
+    };
+    await this.store.add(tick);
+    const marked = await this.dependencies.ticketDesk.changePaymentStatus(this.transaction, requestId, ticketId, 'paid');
+    this.dependencies.inFlight.release(ticketId);
+    if (!marked.ok) {
+      // Another payment landed first; the refusal rolls this unit of work back, so the tick row never commits.
+      return fail('nothing to pay');
+    }
+    this.publishPaid(tick);
+    return succeed(toRecord(tick));
   }
 
-  async addCorrection(_requestId: RequestId, _paymentId: PaymentId, _amount: number, _reason: string): Promise<PaymentRecord> {
-    throw new Error('Corrections are built in task C7');
+  async addCorrection(requestId: RequestId, paymentId: PaymentId, amount: number, reason: string): Promise<Result<PaymentRecord, CorrectionRefusal>> {
+    if (reason.trim() === '') {
+      return fail('reason required');
+    }
+    if (!Number.isInteger(amount) || amount === 0) {
+      return fail('correction must be a whole number of pounds other than zero');
+    }
+    const alreadyRecorded = await this.store.byRequestId(requestId);
+    if (alreadyRecorded !== undefined) {
+      return alreadyRecorded.correctsPaymentId === paymentId ? succeed(toRecord(alreadyRecorded)) : fail('request id reused for another payment');
+    }
+    const corrected = await this.store.byId(paymentId);
+    if (corrected === undefined) {
+      return fail('unknown payment');
+    }
+    if (corrected.method === 'correction' || corrected.state !== 'paid') {
+      return fail('only a paid payment can be corrected');
+    }
+    const now = this.now();
+    const correction: StoredPayment = {
+      paymentId: newPaymentId(),
+      ticketId: corrected.ticketId,
+      siteId: corrected.siteId,
+      driverRef: corrected.driverRef,
+      amount,
+      method: 'correction',
+      state: 'paid',
+      reason,
+      correctsPaymentId: paymentId,
+      ...(corrected.attendantId === undefined ? {} : { attendantId: corrected.attendantId }),
+      ...(corrected.shiftDay === undefined ? {} : { shiftDay: corrected.shiftDay }),
+      requestId,
+      recordedAt: now,
+      settledAt: now,
+    };
+    await this.store.add(correction);
+    return succeed(toRecord(correction));
   }
 
   /**
@@ -100,49 +192,37 @@ export class PaymentLedgerService implements PaymentLedger {
     return settled;
   }
 
-  async cashDueForShift(_attendantId: PersonId, _siteId: SiteId, _shiftId: string): Promise<number> {
-    throw new Error('Cash due per shift is built in task C8');
-  }
-
-  async paymentsForTicket(ticketId: TicketId): Promise<readonly PaymentRecord[]> {
-    return (await this.store.forTicket(ticketId)).map(toRecord);
-  }
-
   /**
    * The module's own repeat guard (P19): the request id is keyed by payer and ticket, so an id reused for another
    * ticket or by another payer is refused instead of being answered with the earlier payment.
    */
-  private repeatOf(recorded: StoredPayment, ticketId: TicketId, payer: PersonId): Result<PaymentRecord, PayRefusal> {
-    if (recorded.ticketId !== ticketId || recorded.payerId !== payer) {
+  private repeatOfPay(recorded: StoredPayment, ticketId: TicketId, payer: PersonId): Result<PaymentRecord, PayRefusal> {
+    if (recorded.method !== 'app' || recorded.ticketId !== ticketId || recorded.driverRef !== payer) {
       return fail('request id reused for another ticket or payer');
     }
     return succeed(toRecord(recorded));
   }
 
-  /** The fee this payer owes on the ticket now, or why nothing may be charged: the ticket's own state first, then the attempts already recorded against it (P18). */
-  private async feeDueFor(ticketId: TicketId, payer: PersonId): Promise<Result<number, PayRefusal>> {
-    const ticket = await this.dependencies.ticketQuery.ticketStatus(this.transaction, ticketId);
-    if (ticket.driverRef !== payer) {
-      return fail('not your ticket');
-    }
+  /** The fee due on the ticket now, or why nothing may be taken: the ticket's own state first, then the attempts already recorded against it (P18). */
+  private async feeDueOn(ticket: Ticket): Promise<Result<number, TicketStateRefusal>> {
     if (ticket.state !== 'closed' || ticket.fee === undefined) {
       return fail('ticket not closed');
     }
     if (ticket.paymentStatus !== 'unpaid') {
       return fail('nothing to pay');
     }
-    const recordedRefusal = await this.whyRecordedAttemptsBlock(ticketId);
+    const recordedRefusal = await this.whyRecordedAttemptsBlock(ticket.ticketId);
     return recordedRefusal === undefined ? succeed(ticket.fee) : fail(recordedRefusal);
   }
 
   /** A committed attempt guards the ticket from here on, so the in-process claim is released as redundant. */
-  private async whyRecordedAttemptsBlock(ticketId: TicketId): Promise<PayRefusal | undefined> {
+  private async whyRecordedAttemptsBlock(ticketId: TicketId): Promise<TicketStateRefusal | undefined> {
     const attempts = await this.store.forTicket(ticketId);
     if (attempts.some((attempt) => attempt.state === 'pending')) {
       this.dependencies.inFlight.release(ticketId);
       return 'payment pending, try again shortly';
     }
-    if (attempts.some((attempt) => attempt.state === 'paid')) {
+    if (attempts.some((attempt) => attempt.state === 'paid' && attempt.method !== 'correction')) {
       this.dependencies.inFlight.release(ticketId);
       return 'nothing to pay';
     }
@@ -150,16 +230,17 @@ export class PaymentLedgerService implements PaymentLedger {
   }
 
   /** Written before the provider is asked, so the row exists whatever the provider does with the next eight seconds. */
-  private async recordPendingAttempt(requestId: RequestId, ticketId: TicketId, payer: PersonId, fee: number): Promise<StoredPayment> {
+  private async recordPendingAttempt(requestId: RequestId, ticket: Ticket, fee: number): Promise<StoredPayment> {
     const attempt: StoredPayment = {
-      paymentId: `payment-${randomUUID()}`,
-      ticketId,
+      paymentId: newPaymentId(),
+      ticketId: ticket.ticketId,
+      siteId: ticket.siteId,
+      driverRef: ticket.driverRef,
       amount: fee,
       method: 'app',
       state: 'pending',
       requestId,
-      payerId: payer,
-      recordedAt: this.dependencies.clock.now().toISOString(),
+      recordedAt: this.now(),
     };
     await this.store.add(attempt);
     return attempt;
@@ -174,7 +255,7 @@ export class PaymentLedgerService implements PaymentLedger {
         await this.recordPaid(attempt, answer.providerReference);
         return true;
       case 'declined':
-        await this.replaceAttempt({ ...attempt, state: 'failed', providerReference: answer.providerReference, settledAt: this.dependencies.clock.now().toISOString() });
+        await this.replaceAttempt({ ...attempt, state: 'failed', providerReference: answer.providerReference, settledAt: this.now() });
         return true;
       case 'pending':
         await this.replaceAttempt({ ...attempt, providerReference: answer.providerReference });
@@ -210,11 +291,22 @@ export class PaymentLedgerService implements PaymentLedger {
   }
 
   private async recordPaid(attempt: StoredPayment, providerReference: string): Promise<StoredPayment> {
-    const paid = await this.replaceAttempt({ ...attempt, state: 'paid', providerReference, settledAt: this.dependencies.clock.now().toISOString() });
+    const paid = await this.replaceAttempt({ ...attempt, state: 'paid', providerReference, settledAt: this.now() });
     await this.markTicketPaid(paid.requestId, paid.ticketId);
-    const payload: TicketPaidPayload = { ticketId: paid.ticketId, paymentId: paid.paymentId, amount: paid.amount, providerReference };
-    this.events.publish({ topic: TICKET_PAID_TOPIC, payload });
+    this.publishPaid(paid);
     return paid;
+  }
+
+  private publishPaid(payment: StoredPayment): void {
+    const payload: TicketPaidPayload = {
+      ticketId: payment.ticketId,
+      paymentId: payment.paymentId,
+      amount: payment.amount,
+      method: payment.method === 'cash' ? 'cash' : 'app',
+      ...(payment.providerReference === undefined ? {} : { providerReference: payment.providerReference }),
+      ...(payment.attendantId === undefined ? {} : { attendantId: payment.attendantId }),
+    };
+    this.events.publish({ topic: TICKET_PAID_TOPIC, payload });
   }
 
   private async replaceAttempt(attempt: StoredPayment): Promise<StoredPayment> {
@@ -233,10 +325,18 @@ export class PaymentLedgerService implements PaymentLedger {
       throw new Error(`Ticket ${ticketId} was charged but could not be marked paid: ${marked.error}`);
     }
   }
+
+  private now(): string {
+    return this.dependencies.clock.now().toISOString();
+  }
+}
+
+function newPaymentId(): PaymentId {
+  return `payment-${randomUUID()}`;
 }
 
 /** The public record: the stored row without the module's own bookkeeping columns. */
 export function toRecord(payment: StoredPayment): PaymentRecord {
-  const { requestId: _requestId, payerId: _payerId, recordedAt: _recordedAt, settledAt: _settledAt, rawProviderOutcome: _raw, ...record } = payment;
+  const { requestId: _requestId, recordedAt: _recordedAt, settledAt: _settledAt, rawProviderOutcome: _raw, ...record } = payment;
   return record;
 }

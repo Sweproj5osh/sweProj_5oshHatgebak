@@ -16,8 +16,8 @@ import type { HttpRequest } from '../src/server/http/http';
 import type { HttpMethod } from '../src/server/shared/operation-contract';
 import { TEST_ADDRESS, TEST_TOKEN_SECRET, tokenFor } from '../src/server/test-support/test-helpers';
 import { createFeeCalculator, createPriceList, type PriceVersion } from '../src/server/modules/parking-and-prices/committee-prices/index';
-import { createFakePaymentGateway, createPayments } from '../src/server/modules/money-and-governance/payments/index';
-import { createTicketPaymentStatus, createTicketReading, TableTicketStore, type PlateLookup } from '../src/server/modules/parking-and-prices/ticketing/index';
+import { createFakePaymentGateway } from '../src/server/modules/money-and-governance/payments/index';
+import { TableTicketStore, type PlateLookup } from '../src/server/modules/parking-and-prices/ticketing/index';
 import { FixedClock } from '../src/server/shared/clock';
 import { REQUEST_ID_HEADER } from '../src/server/shared/request-id';
 import { fail, succeed } from '../src/server/shared/result';
@@ -55,18 +55,12 @@ const store = new TableTicketStore();
 const prices = createPriceList({ isApproved: () => true });
 const fees = createFeeCalculator({ isResident: (carRef, siteId) => siteId === 'site-1' && RESIDENT_CARS.has(carRef) });
 const gateway = createFakePaymentGateway();
-const payments = createPayments({
-  gateway,
-  ticketDesk: createTicketPaymentStatus({ store }),
-  ticketQuery: createTicketReading({ store, plates, fees }),
-  clock,
-});
+// Payments is composed by the root itself (P4); the demo only hands in the fake provider it wants to script.
 const app = composeTestApplication({
   database: await demoDatabase('fees_and_payment'),
   tokenSecret: TEST_TOKEN_SECRET,
   clock,
-  moduleDependencies: { prices, fees, plates, tickets: store },
-  additionalOperations: payments.operations,
+  moduleDependencies: { prices, fees, plates, tickets: store, paymentGateway: gateway },
 });
 
 let requestCounter = 0;

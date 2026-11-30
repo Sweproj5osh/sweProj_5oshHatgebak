@@ -14,6 +14,14 @@ import {
   type CarPresence,
 } from '../modules/identity-and-registry/accounts-and-access-control/index';
 import { createHashChainedAuditTrail, operations as auditLogOperations, type AuditTrail } from '../modules/foundation/audit-log/index';
+import type { ScheduledJob } from '../modules/foundation/scheduler';
+import {
+  createFakePaymentGateway,
+  createPayments,
+  operations as paymentsOperations,
+  type PaymentGateway,
+  type Payments,
+} from '../modules/money-and-governance/payments/index';
 import { createFeeCalculator, createPriceList, type FeeCalculator, type PriceList, type PriceListOptions } from '../modules/parking-and-prices/committee-prices/index';
 import {
   createLicensingAssignmentAttendance,
@@ -51,6 +59,7 @@ import type { AccessChecks } from '../http/auth/access-checks';
 import { PermissionTable } from '../http/auth/permission-table';
 import { createTokenIssuer } from '../http/auth/token-issuer';
 import { bootstrapFirstChair, type BootstrapOutcome } from './bootstrap';
+import { createPendingPaymentsJob } from './pending-payments-job';
 import { createRequestHandler, type RequestHandler } from '../http/handle-request';
 import { foundationOperations } from './foundation-operations';
 import { OperationRegistry } from '../http/registry';
@@ -69,6 +78,10 @@ export interface ModuleDependencies {
   readonly fees: FeeCalculator;
   /** Lino's licensing, assignment and attendance module as composed (Area 2). */
   readonly licensing: LicensingAssignmentAttendance;
+  /** The payment provider behind Amina's port (ADR-11). The fake is the server's provider too: payment stays simulated (the team's work plan dropped C18). */
+  readonly paymentGateway: PaymentGateway;
+  /** Amina's payments module as composed (Area 4): the entry point, the reconciliation job and the tests share this one instance. */
+  readonly payments: Payments;
   /** Ticketing: the plate join for receipts, answered by Lino's PersonalData (A4, P28 #33). */
   readonly plates: PlateLookup;
   /** The committee's dated prices; written only by Approvals through it (B3, P28 #34). */
@@ -96,6 +109,7 @@ export function composeRegistry(dependencies: ModuleDependencies, additionalOper
     ...accountsOperations(dependencies),
     ...auditLogOperations(dependencies),
     ...licensingOperations(dependencies),
+    ...paymentsOperations(dependencies),
     ...sitesOperations(dependencies),
     ...ticketingOperations(dependencies),
     ...foundationOperations,
@@ -124,7 +138,7 @@ export function composeDeclaredRegistry(): OperationRegistry {
     signInCodeSecret: INSPECTION_ONLY_SECRET,
     siteCodeSecret: INSPECTION_ONLY_SECRET,
   });
-  return composeRegistry(moduleDependenciesFor({ audit, clock, tokens }, area2, ticketingPortsFrom(area2), tickets));
+  return composeRegistry(moduleDependenciesFor({ audit, clock, tokens }, area2, ticketingPortsFrom(area2), tickets, createFakePaymentGateway()));
 }
 
 export interface ApplicationOptions {
@@ -166,6 +180,10 @@ export interface ComposedApplication {
   readonly registry: OperationRegistry;
   /** What the modules' operations(dependencies) received, for tests that exercise a port such as the token issuer. */
   readonly moduleDependencies: ModuleDependencies;
+  /** Amina's payments module as composed, so the tests reach its ledger and reads beside the entry point. */
+  readonly payments: Payments;
+  /** The time-driven jobs the scheduler runs (Z11): today the settling of pending payments (C5). */
+  readonly jobs: readonly ScheduledJob[];
   /** Creates the first Chair from the environment once (Q2); main.ts calls it at start-up. */
   bootstrapFirstChair(environment: NodeJS.ProcessEnv): Promise<BootstrapOutcome>;
 }
@@ -215,8 +233,9 @@ export function compose(options: ApplicationOptions, standIns: StandIns): Compos
     siteCodeSecret: options.siteCodeSecret ?? options.tokenSecret,
   });
   const { accounts, signInCodes } = area2;
+  const paymentGateway = options.moduleDependencies?.paymentGateway ?? createFakePaymentGateway();
   const moduleDependencies: ModuleDependencies = {
-    ...moduleDependenciesFor({ audit, clock, tokens }, area2, standIns.chooseTicketingPorts(area2), tickets),
+    ...moduleDependenciesFor({ audit, clock, tokens }, area2, standIns.chooseTicketingPorts(area2), tickets, paymentGateway),
     ...options.moduleDependencies,
   };
   const registry = registryFor(options, moduleDependencies);
@@ -260,6 +279,8 @@ export function compose(options: ApplicationOptions, standIns: StandIns): Compos
     permissions,
     registry,
     moduleDependencies,
+    payments: moduleDependencies.payments,
+    jobs: [createPendingPaymentsJob(moduleDependencies.payments, resources)],
     bootstrapFirstChair: (environment) => bootstrapFirstChair(environment, { accounts, audit, resources }),
   };
 }
@@ -271,12 +292,16 @@ function registryFor(options: ApplicationOptions, dependencies: ModuleDependenci
   return composeRegistry(dependencies, options.additionalOperations);
 }
 
-/** The foundation's own dependencies plus Area 2's modules and the committee-prices and ticketing wiring over the given ports. */
+/**
+ * The foundation's own dependencies plus Area 2's modules, the committee-prices and ticketing wiring over the given
+ * ports, and Area 4's payments over Ticketing's store, PersonalData's plate join and the payment gateway.
+ */
 function moduleDependenciesFor(
   foundation: Pick<ModuleDependencies, 'audit' | 'clock' | 'tokens'>,
   area2: Area2Modules,
   ports: TicketingPorts,
   tickets: TicketStore,
+  paymentGateway: PaymentGateway,
 ): ModuleDependencies {
   return {
     ...foundation,
@@ -284,6 +309,8 @@ function moduleDependenciesFor(
     carOwnership: ports.carOwnership,
     fees: createFeeCalculator(),
     licensing: area2.licensing,
+    paymentGateway,
+    payments: createPayments({ gateway: paymentGateway, tickets, plates: area2.accounts.personalData, clock: foundation.clock }),
     plates: ports.plates,
     prices: createPriceList({ isApproved: ports.isApproved }),
     signInCodeSecret: area2.signInCodeSecret,
