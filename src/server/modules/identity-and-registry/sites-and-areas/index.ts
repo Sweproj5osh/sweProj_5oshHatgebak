@@ -111,6 +111,14 @@ export interface SiteStatus {
   readonly reason: string;
 }
 
+/** One site and where it sits, for lists across the governorate (the money-check dashboard, ADR-27). */
+export interface SiteSummary {
+  readonly siteId: SiteId;
+  readonly zoneId: ZoneId;
+  readonly districtId: DistrictId;
+  readonly label: string;
+}
+
 /** A site with where it sits and its current capacity (the latest row of its capacity history). */
 export interface SiteDetails {
   readonly siteId: SiteId;
@@ -162,6 +170,8 @@ export interface SiteRegistry extends SiteCodes, SiteLocator {
   nearbySites(from: GeoPoint, radiusMeters: number): Promise<Result<readonly NearbySite[], NearbyRefusal>>;
   districtExists(districtId: DistrictId): Promise<boolean>;
   siteDetails(siteId: SiteId): Promise<SiteDetails | undefined>;
+  /** Every site with its zone and district, in the order the sites were created (ADR-27: the money check lists them). */
+  allSites(): Promise<readonly SiteSummary[]>;
   /** The current number of spaces; ticketing computes free spaces from this and its open tickets. */
   capacityOf(siteId: SiteId): Promise<number | undefined>;
   locateSite(siteId: SiteId): Promise<{ readonly zoneId: ZoneId; readonly districtId: DistrictId } | undefined>;

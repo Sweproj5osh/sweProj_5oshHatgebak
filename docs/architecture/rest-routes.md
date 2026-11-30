@@ -27,6 +27,9 @@ check, as an unknown path does.
 | audit.verifyChain (read, own) | `GET /audit-log/verification` | unchanged | `…/audit-log-controller.ts` | — |
 | exports.auditLog (read, own; answers `text/csv`) | `GET /audit-log/export.csv` | new | `foundation/exports/index.ts` | — |
 | exports.occupancy (read, staff-scoped; answers `text/csv`) | `GET /sites/:siteId/occupancy/export.csv` | new | `foundation/exports/index.ts` | — |
+| exports.moneyCheck (read, staff-scoped; answers `text/csv`; query `month=YYYY-MM`, `districtId`) | `GET /money-check/export.csv` | new | `foundation/exports/index.ts` | — |
+| moneyCheck.dashboard (read, staff-scoped; member or Chair; query `month=YYYY-MM` default the current Cairo month, `districtId` a member's own or any for the Chair) | `GET /money-check` | new | `money-and-governance/money-check-dashboard/money-check-controller.ts` | — |
+| moneyCheck.site (read, staff-scoped; member or Chair; the site's figures with its closed tickets and deposits) | `GET /sites/:siteId/money-check` | new | `…/money-check-controller.ts` | — |
 | assignments.assignAttendant (write) | `POST /attendant-assignments` | `POST /assignments/attendants` | `identity-and-registry/licensing-assignment-attendance/assignments-controller.ts` | — |
 | assignments.changeShift (write) | `PATCH /attendant-assignments/:attendantId` | `POST /assignments/attendants/shift` | `…/assignments-controller.ts` | — |
 | assignments.releaseAttendant (write) | `POST /attendant-releases` | `POST /assignments/attendants/release` | `…/assignments-controller.ts` | — |

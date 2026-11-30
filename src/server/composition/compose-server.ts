@@ -24,6 +24,7 @@ import {
   type Payments,
 } from '../modules/money-and-governance/payments/index';
 import { operations as priceHistoryOperations } from '../modules/money-and-governance/price-history/index';
+import { createMoneyCheck, operations as moneyCheckOperations, type MoneyCheck } from '../modules/money-and-governance/money-check-dashboard/index';
 import { createOutboxDeliveryJob } from '../modules/foundation/jobs/outbox-delivery-job';
 import { createRetentionJob } from '../modules/foundation/jobs/retention-job';
 import { createStaleTicketJob } from '../modules/foundation/jobs/stale-ticket-job';
@@ -93,6 +94,8 @@ export interface ModuleDependencies {
   readonly fees: FeeCalculator;
   /** Lino's licensing, assignment and attendance module as composed (Area 2). */
   readonly licensing: LicensingAssignmentAttendance;
+  /** The money check over the committed tables (tasks C16, C17; Zeyad's slice), read by its own operations and the exports. */
+  readonly moneyCheck: MoneyCheck;
   /** The payment provider behind Amina's port (ADR-11). The fake is the server's provider too: payment stays simulated (the team's work plan dropped C18). */
   readonly paymentGateway: PaymentGateway;
   /** Amina's payments module as composed (Area 4): the entry point, the reconciliation job and the tests share this one instance. */
@@ -126,6 +129,7 @@ export function composeRegistry(dependencies: ModuleDependencies, additionalOper
     ...exportsOperations(dependencies),
     ...cashCustodyOperations(dependencies),
     ...licensingOperations(dependencies),
+    ...moneyCheckOperations(dependencies),
     ...paymentsOperations(dependencies),
     ...priceHistoryOperations(dependencies),
     ...signalsOperations({ siteRegistry: dependencies.siteRegistry }),
@@ -157,7 +161,7 @@ export function composeDeclaredRegistry(): OperationRegistry {
     signInCodeSecret: INSPECTION_ONLY_SECRET,
     siteCodeSecret: INSPECTION_ONLY_SECRET,
   });
-  return composeRegistry(moduleDependenciesFor({ audit, clock, tokens }, area2, ticketingPortsFrom(area2), tickets, createFakePaymentGateway()));
+  return composeRegistry(moduleDependenciesFor({ audit, clock, tokens, database }, area2, ticketingPortsFrom(area2), tickets, createFakePaymentGateway()));
 }
 
 export interface ApplicationOptions {
@@ -262,7 +266,7 @@ export function compose(options: ApplicationOptions, standIns: StandIns): Compos
   const { accounts, signInCodes } = area2;
   const paymentGateway = options.moduleDependencies?.paymentGateway ?? createFakePaymentGateway();
   const moduleDependencies: ModuleDependencies = {
-    ...moduleDependenciesFor({ audit, clock, tokens }, area2, standIns.chooseTicketingPorts(area2), tickets, paymentGateway),
+    ...moduleDependenciesFor({ audit, clock, tokens, database }, area2, standIns.chooseTicketingPorts(area2), tickets, paymentGateway),
     ...options.moduleDependencies,
   };
   const registry = registryFor(options, moduleDependencies);
@@ -366,22 +370,26 @@ function registryFor(options: ApplicationOptions, dependencies: ModuleDependenci
  * ports, and Area 4's payments over Ticketing's store, PersonalData's plate join and the payment gateway.
  */
 function moduleDependenciesFor(
-  foundation: Pick<ModuleDependencies, 'audit' | 'clock' | 'tokens'>,
+  foundation: Pick<ModuleDependencies, 'audit' | 'clock' | 'tokens'> & { readonly database: TableAccess },
   area2: Area2Modules,
   ports: TicketingPorts,
   tickets: TicketStore,
   paymentGateway: PaymentGateway,
 ): ModuleDependencies {
+  const { database, ...foundationDependencies } = foundation;
+  const cashCustody = createCashCustody({ authorization: area2.accounts.authorization, places: area2.siteRegistry, clock: foundation.clock });
+  const payments = createPayments({ gateway: paymentGateway, tickets, plates: area2.accounts.personalData, clock: foundation.clock });
   return {
-    ...foundation,
+    ...foundationDependencies,
     accounts: area2.accounts,
     carOwnership: ports.carOwnership,
-    cashCustody: createCashCustody({ authorization: area2.accounts.authorization, places: area2.siteRegistry, clock: foundation.clock }),
+    cashCustody,
     farAwayScans: createFarAwayScanFlags(),
     fees: createFeeCalculator(),
     licensing: area2.licensing,
+    moneyCheck: createMoneyCheck({ database, tickets, payments, cashCustody, sites: area2.siteRegistry }),
     paymentGateway,
-    payments: createPayments({ gateway: paymentGateway, tickets, plates: area2.accounts.personalData, clock: foundation.clock }),
+    payments,
     plates: ports.plates,
     prices: createPriceList({ isApproved: ports.isApproved }),
     signInCodeSecret: area2.signInCodeSecret,

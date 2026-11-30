@@ -24,6 +24,7 @@ import { createTicketOpeningService } from './ticket-opening';
 export { TableTicketStore } from './table-ticket-store';
 export { RETIRED_DRIVER_REF, type TicketStore } from './ticket-store';
 export { TICKET_CLOSED_TOPIC, ticketClosedEvent } from './tickets-controller';
+export { CAIRO_TIME_ZONE, cairoCalendarMonth, type CalendarMonth } from './cairo-calendar';
 export { PLATE_UNAVAILABLE, TicketReadRefusal } from './ticket-reading';
 
 /** The reference of one car in the personal-data store. A ticket holds this, never the plate. */

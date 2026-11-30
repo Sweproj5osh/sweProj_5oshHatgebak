@@ -19,6 +19,7 @@ import type {
   SiteRegistry,
   SiteStatus,
   SpecialEventKind,
+  SiteSummary,
 } from './index';
 import { distanceInMeters, isRealPoint, MAXIMUM_RADIUS_METERS } from './domain/nearby';
 import { centreOf, validCapacity, validLabel, validOutline, validReason } from './domain/places';
@@ -286,6 +287,17 @@ export class SiteRegistryService implements SiteRegistry {
       return undefined;
     }
     return { ...site, districtId: zone.districtId, capacity };
+  }
+
+  async allSites(): Promise<readonly SiteSummary[]> {
+    const sites = await this.dependencies.places.allSites(this.database);
+    const summaries = await Promise.all(
+      sites.map(async (site) => {
+        const zone = await this.dependencies.places.zone(this.database, site.zoneId);
+        return zone === undefined ? undefined : { siteId: site.siteId, zoneId: site.zoneId, districtId: zone.districtId, label: site.label };
+      }),
+    );
+    return summaries.filter((summary): summary is SiteSummary => summary !== undefined);
   }
 
   async capacityOf(siteId: SiteId): Promise<number | undefined> {
