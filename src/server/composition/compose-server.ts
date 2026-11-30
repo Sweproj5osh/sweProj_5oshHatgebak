@@ -15,6 +15,7 @@ import {
 } from '../modules/identity-and-registry/accounts-and-access-control/index';
 import { createHashChainedAuditTrail, operations as auditLogOperations, type AuditTrail } from '../modules/foundation/audit-log/index';
 import type { ScheduledJob } from '../modules/foundation/scheduler';
+import { createCashCustody, operations as cashCustodyOperations, type CashCustody } from '../modules/money-and-governance/cash-custody/index';
 import {
   createFakePaymentGateway,
   createPayments,
@@ -73,6 +74,8 @@ export interface ModuleDependencies {
   readonly audit: AuditTrail;
   /** Ticketing: whether a car belongs to a person; Lino's PersonalData fills it (P28 #32). */
   readonly carOwnership: CarOwnership;
+  /** Amina's cash custody module as composed (Area 4): deposits with system-issued receipts, confirmed by the zone's inspector (ADR-12). */
+  readonly cashCustody: CashCustody;
   readonly clock: Clock;
   /** Ticketing asks this for every fee and never computes one (Rule C). */
   readonly fees: FeeCalculator;
@@ -108,6 +111,7 @@ export function composeRegistry(dependencies: ModuleDependencies, additionalOper
   return new OperationRegistry([
     ...accountsOperations(dependencies),
     ...auditLogOperations(dependencies),
+    ...cashCustodyOperations(dependencies),
     ...licensingOperations(dependencies),
     ...paymentsOperations(dependencies),
     ...sitesOperations(dependencies),
@@ -307,6 +311,7 @@ function moduleDependenciesFor(
     ...foundation,
     accounts: area2.accounts,
     carOwnership: ports.carOwnership,
+    cashCustody: createCashCustody({ authorization: area2.accounts.authorization, places: area2.siteRegistry, clock: foundation.clock }),
     fees: createFeeCalculator(),
     licensing: area2.licensing,
     paymentGateway,

@@ -67,6 +67,13 @@ check, as an unknown path does.
 | payments.cashDue (read, own; the attendant's own site, query `shiftDay` as `YYYY-MM-DD`, default today in Cairo) | `GET /cash-due` | new | `…/cash-controller.ts` | — |
 | payments.cashList (read, own, logged; the attendant's own site: cars parked now and cars waiting to pay cash, with plates) | `GET /sites/:siteId/cash-list` | new | `…/cash-controller.ts` | — |
 
-Registration order: payments' five operations follow licensing's and precede sites' (`composeRegistry`, alphabetical by module). The
+| cashCustody.recordDeposit (write; the attendant's bound site, the shift is today in Cairo, body carries the amount only) | `POST /deposits` | new | `money-and-governance/cash-custody/deposits-controller.ts` | — |
+| cashCustody.ownDeposits (read, own) | `GET /own-deposits` | new | `…/deposits-controller.ts` | — |
+| cashCustody.siteDeposits (read, staff-scoped; query `siteId` required) | `GET /deposits` | new | `…/deposits-controller.ts` | — |
+| cashCustody.confirmDeposit (write; the inspector of the site's zone, ADR-12) | `POST /deposits/:depositId/confirmation` | `POST /example/deposit-confirmations` (the foundation's example) | `…/deposits-controller.ts` | — |
+| cashCustody.rejectDeposit (write; the same inspector, reason mandatory) | `POST /deposits/:depositId/rejection` | new | `…/deposits-controller.ts` | — |
+
+Registration order: cash custody's five operations follow the audit log's and precede licensing's; payments' five follow
+licensing's and precede sites' (`composeRegistry`, alphabetical by module). The
 reconciliation of pending payments (`payments.settlePendingPayments`) is not a route: it is a scheduled job run as the system actor
 (`src/server/composition/pending-payments-job.ts`).
