@@ -12,6 +12,12 @@ describe('comma-separated values', () => {
     );
   });
 
+  it('keeps a spreadsheet from running a text that starts like a formula, and leaves a negative number alone', () => {
+    expect(toCsv(['reason', 'amount'], [{ reason: '=HYPERLINK("https://x")', amount: -5 }, { reason: '-5 pounds back', amount: 0 }])).toBe(
+      "reason,amount\r\n\"'=HYPERLINK(\"\"https://x\"\")\",-5\r\n'-5 pounds back,0\r\n",
+    );
+  });
+
   it('writes a missing value as an empty field and a nested value as its JSON text', () => {
     expect(toCsv(['a', 'b', 'c'], [{ a: null, c: { siteId: 'site-1' } }])).toBe('a,b,c\r\n,,"{""siteId"":""site-1""}"\r\n');
   });
