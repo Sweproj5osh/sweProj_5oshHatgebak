@@ -155,7 +155,7 @@ export type StaffClient = ReturnType<typeof createStaffClient>;
 /** The words a screen shows for a failure: the server's refusal as it is, or what happened to the connection. */
 export function staffError(error: unknown): string {
   if (error instanceof ServerTransportError) return 'Connection lost. Nothing was saved on this phone; try again.';
-  if (error instanceof ServerRefusedError && error.status === 404) return 'This action is unavailable on the server.';
+  if (error instanceof ServerRefusedError && error.refusal.startsWith('no operation at')) return 'This action is unavailable on the server.';
   if (error instanceof ServerRefusedError) return error.refusal;
   return 'The request could not be completed.';
 }
