@@ -61,4 +61,12 @@ check, as an unknown path does.
 | example.inspector.confirmDeposit (write) | `POST /example/deposit-confirmations` | unchanged | `server/composition/foundation-operations.ts` | — |
 | example.member.fileRequest (write) | `POST /example/requests` | unchanged | `server/composition/foundation-operations.ts` | — |
 | example.chair.approveRequest (write) | `POST /example/approvals` | unchanged | `server/composition/foundation-operations.ts` | — |
-| payments.payInApp (write; registered by its tests only, not yet composed) | `POST /payments` | `POST /payments/app` | `money-and-governance/payments/payments-controller.ts` | DRIVER_PAY_PATH |
+| payments.payInApp (write) | `POST /payments` | `POST /payments/app` | `money-and-governance/payments/payments-controller.ts` | DRIVER_PAY_PATH |
+| payments.addCorrection (write; member or Chair, reason mandatory) | `POST /payments/:paymentId/corrections` | new | `…/payments-controller.ts` | — |
+| payments.tickCash (write; the attendant whose session is bound to the ticket's site) | `POST /cash-ticks` | new | `money-and-governance/payments/cash-controller.ts` | — |
+| payments.cashDue (read, own; the attendant's own site, query `shiftDay` as `YYYY-MM-DD`, default today in Cairo) | `GET /cash-due` | new | `…/cash-controller.ts` | — |
+| payments.cashList (read, own, logged; the attendant's own site: cars parked now and cars waiting to pay cash, with plates) | `GET /sites/:siteId/cash-list` | new | `…/cash-controller.ts` | — |
+
+Registration order: payments' five operations follow licensing's and precede sites' (`composeRegistry`, alphabetical by module). The
+reconciliation of pending payments (`payments.settlePendingPayments`) is not a route: it is a scheduled job run as the system actor
+(`src/server/composition/pending-payments-job.ts`).

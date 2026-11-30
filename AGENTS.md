@@ -2,7 +2,7 @@
 
 1. Read `docs/rules/ARCHITECTURE_RULES.md` in full before writing or changing anything. It binds you exactly as it binds the
    people on the team.
-2. Use the Parking System Team Work Plan in `teamdocs/` for current assignments. Older sprint task sheets and area ownership tables describe the previous plan.
+2. Use the Parking System Team Work Plan in `docs/team/WORK_PLAN.md` for current assignments. Older sprint task sheets and area ownership tables describe the previous plan.
 3. Keep changes within the assigned work slice. Coordinate changes to shared contracts with the team.
 4. Work on a descriptive feature branch and open a pull request with the scope and verification results.
 5. Before you report done: `npm test` and `npm run fitness` are green. Say so with the summary lines.
