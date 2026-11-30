@@ -25,6 +25,8 @@ check, as an unknown path does.
 | personalData.lookUpPlate (read, staff-scoped, logged) | `GET /cars/:carRef/plate` | `GET /plates/look-up` | `…/cars-controller.ts` | — |
 | audit.readByScope (read, own) | `GET /audit-log` | unchanged | `foundation/audit-log/audit-log-controller.ts` | — |
 | audit.verifyChain (read, own) | `GET /audit-log/verification` | unchanged | `…/audit-log-controller.ts` | — |
+| exports.auditLog (read, own; answers `text/csv`) | `GET /audit-log/export.csv` | new | `foundation/exports/index.ts` | — |
+| exports.occupancy (read, staff-scoped; answers `text/csv`) | `GET /sites/:siteId/occupancy/export.csv` | new | `foundation/exports/index.ts` | — |
 | assignments.assignAttendant (write) | `POST /attendant-assignments` | `POST /assignments/attendants` | `identity-and-registry/licensing-assignment-attendance/assignments-controller.ts` | — |
 | assignments.changeShift (write) | `PATCH /attendant-assignments/:attendantId` | `POST /assignments/attendants/shift` | `…/assignments-controller.ts` | — |
 | assignments.releaseAttendant (write) | `POST /attendant-releases` | `POST /assignments/attendants/release` | `…/assignments-controller.ts` | — |

@@ -43,6 +43,13 @@ describe('http server adapter', () => {
     expect(await response.json()).toEqual({ entries: [] });
   });
 
+  it('writes a text export under its own media type instead of JSON', async () => {
+    const response = await fetch(`${baseUrl}/audit-log/export.csv`, { headers: { authorization: `Bearer ${tokenFor('chair')}` } });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('text/csv; charset=utf-8');
+    expect(await response.text()).toMatch(/^id,recordedAt,operation/);
+  });
+
   it('answers 404 with the path alone deciding the route', async () => {
     const response = await fetch(`${baseUrl}/nowhere?x=1`, { headers: { authorization: `Bearer ${tokenFor('chair')}` } });
     expect(response.status).toBe(404);

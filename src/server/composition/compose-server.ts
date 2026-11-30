@@ -14,6 +14,7 @@ import {
   type CarPresence,
 } from '../modules/identity-and-registry/accounts-and-access-control/index';
 import { createHashChainedAuditTrail, operations as auditLogOperations, type AuditTrail } from '../modules/foundation/audit-log/index';
+import { operations as exportsOperations } from '../modules/foundation/exports/index';
 import { createCashCustody, operations as cashCustodyOperations, type CashCustody } from '../modules/money-and-governance/cash-custody/index';
 import {
   createFakePaymentGateway,
@@ -122,6 +123,7 @@ export function composeRegistry(dependencies: ModuleDependencies, additionalOper
   return new OperationRegistry([
     ...accountsOperations(dependencies),
     ...auditLogOperations(dependencies),
+    ...exportsOperations(dependencies),
     ...cashCustodyOperations(dependencies),
     ...licensingOperations(dependencies),
     ...paymentsOperations(dependencies),

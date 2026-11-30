@@ -118,8 +118,7 @@ describe('far-away scan flags (task B15)', () => {
     const listed = await application.handle(readRequest('/far-away-scan-flags', tokenFor('inspector'), { siteId: 'site-1' }));
     const { flags } = listed.body as { flags: FarAwayScanFlag[] };
     expect(flags).toHaveLength(1);
-    expect(flags[0]).toMatchObject({ ticketId: (farAway.body as { ticket: { ticketId: string } }).ticket.ticketId, siteId: 'site-1', driverRef: 'driver-1', distanceMeters: 2000 });
-    expect(Object.keys(flags[0]!)).not.toContain('latitude');
+    expect(flags[0]).toEqual({ ticketId: (farAway.body as { ticket: { ticketId: string } }).ticket.ticketId, siteId: 'site-1', distanceMeters: 2000, raisedAt: START.toISOString() });
     const openEntries = (await application.audit.readByScope({ personId: 'driver-1', role: 'driver' })).filter((entry) => entry.operation === 'ticketing.openTicket');
     expect(openEntries.map((entry) => JSON.stringify(entry.input))).not.toContain('latitude');
     expect(openEntries).toHaveLength(3);

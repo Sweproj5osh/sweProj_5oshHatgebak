@@ -10,11 +10,14 @@ export const MAXIMUM_ATTEMPTS_PER_DUE_TIME = 3;
  */
 const MAXIMUM_CATCH_UP_STEPS = 10_000;
 
-/** What one tick decided to do for one job: nothing, a first attempt, or a retry of a failed due time. */
-type Decision =
-  | { readonly kind: 'nothing' }
-  | { readonly kind: 'first attempt'; readonly dueAt: Date }
-  | { readonly kind: 'retry'; readonly dueAt: Date; readonly attempt: number };
+/** What one tick decided to do for one job: nothing, or an attempt (the first, or a retry of a failed due time). */
+type Decision = { readonly kind: 'nothing' } | PlannedAttempt;
+
+interface PlannedAttempt {
+  readonly kind: 'first attempt' | 'retry';
+  readonly dueAt: Date;
+  readonly attempt: number;
+}
 
 /**
  * Runs every registered job once per due time (task Z11, ADR-28). Each tick, a job either retries its last failed due
@@ -56,10 +59,11 @@ export class JobScheduler implements Scheduler {
     if (decision.kind === 'nothing') {
       return { ran: 0, retried: 0, failed: 0 };
     }
-    const attempt = decision.kind === 'retry' ? decision.attempt : 1;
-    const retried = decision.kind === 'retry' ? 1 : 0;
-    const succeeded = await this.attempt(job, cursor, decision.dueAt, attempt, now);
-    return succeeded === undefined ? { ran: 0, retried: 0, failed: 0 } : { ran: succeeded ? 1 : 0, retried, failed: succeeded ? 0 : 1 };
+    const succeeded = await this.attempt(job, cursor, decision, now);
+    if (succeeded === undefined) {
+      return { ran: 0, retried: 0, failed: 0 };
+    }
+    return { ran: succeeded ? 1 : 0, retried: decision.kind === 'retry' ? 1 : 0, failed: succeeded ? 0 : 1 };
   }
 
   /**
@@ -78,7 +82,8 @@ export class JobScheduler implements Scheduler {
   }
 
   /** Undefined when another copy holds the attempt; otherwise whether the run succeeded. */
-  private async attempt(job: ScheduledJob, cursor: JobCursorRow, dueAt: Date, attempt: number, now: Date): Promise<boolean | undefined> {
+  private async attempt(job: ScheduledJob, cursor: JobCursorRow, planned: PlannedAttempt, now: Date): Promise<boolean | undefined> {
+    const { dueAt, attempt } = planned;
     const dueAtText = dueAt.toISOString();
     const row = { jobName: job.name, dueAt: dueAtText, attempt, state: 'running' as const, startedAt: now.toISOString() };
     if (!(await this.runs.claim(row))) {
@@ -112,7 +117,7 @@ function decide(job: ScheduledJob, cursor: JobCursorRow, calendarStartsAt: Date,
     return { kind: 'retry', dueAt: new Date(cursor.pendingRetry.dueAt), attempt: cursor.pendingRetry.attempts + 1 };
   }
   const dueAt = latestDueAtOrBefore(job, calendarStartsAt, now);
-  return dueAt === undefined ? { kind: 'nothing' } : { kind: 'first attempt', dueAt };
+  return dueAt === undefined ? { kind: 'nothing' } : { kind: 'first attempt', dueAt, attempt: 1 };
 }
 
 /** The latest due time after `after` and at or before `now`, stepping through the job's own calendar. */

@@ -83,11 +83,13 @@ export interface ScanLocation {
 /** A scan this far from the site's centre or farther is accepted and flagged for the inspector (task B15). Engineering default until the committee rules. */
 export const FAR_AWAY_SCAN_METERS = 1000;
 
-/** A flag on the inspector's list: a ticket opened by a scan far from its site. The flag keeps no coordinates, only the distance. */
+/**
+ * A flag on the inspector's list: a ticket opened by a scan far from its site. The flag keeps no coordinates, only the
+ * distance, and no person reference: the ticket it names resolves the driver, and retention retires that link (Z13).
+ */
 export interface FarAwayScanFlag {
   readonly ticketId: TicketId;
   readonly siteId: SiteId;
-  readonly driverRef: PersonId;
   readonly distanceMeters: number;
   readonly raisedAt: string;
 }

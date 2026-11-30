@@ -15,10 +15,17 @@ export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 export interface HttpResponse {
   readonly status: number;
   readonly body: unknown;
+  /** Absent, the body is written as JSON. Set, the body is a text written as is under this media type (an export). */
+  readonly contentType?: string;
 }
 
 export function respond(status: number, body: unknown): HttpResponse {
   return { status, body };
+}
+
+/** A text answer, such as a comma-separated-values export, written under its own media type. */
+export function respondText(status: number, text: string, contentType: string): HttpResponse {
+  return { status, body: text, contentType };
 }
 
 export function refuse(status: number, message: string, details?: unknown): HttpResponse {

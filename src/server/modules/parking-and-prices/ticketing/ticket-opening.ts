@@ -65,7 +65,7 @@ export function createTicketOpeningService(dependencies: TicketOpeningDependenci
     if (distanceMeters === undefined || distanceMeters < FAR_AWAY_SCAN_METERS) {
       return;
     }
-    await farAwayScans.raise(unitOfWork, { ticketId: ticket.ticketId, siteId: ticket.siteId, driverRef: ticket.driverRef, distanceMeters: Math.round(distanceMeters), raisedAt: now.toISOString() });
+    await farAwayScans.raise(unitOfWork, { ticketId: ticket.ticketId, siteId: ticket.siteId, distanceMeters: Math.round(distanceMeters), raisedAt: now.toISOString() });
   }
 
   return {
