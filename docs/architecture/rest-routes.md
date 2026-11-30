@@ -20,6 +20,7 @@ check, as an unknown path does.
 | personalData.addCar (write) | `POST /cars` | unchanged | `identity-and-registry/accounts-and-access-control/cars-controller.ts` | DRIVER_CARS_PATH |
 | signIn.setCommitteePassword (write) | `PUT /people/:personId/committee-password` | `POST /committee/password` | `…/people-controller.ts` | — |
 | personalData.erase (write) | `POST /erasures` | `POST /people/erasure` | `…/people-controller.ts` | — |
+| personalData.findOrCreateWalkInCar (write; attendant, for an assisted ticket: the plate in, the car and walk-in driver references out; ADR-27) | `POST /walk-in-cars` | new | `…/cars-controller.ts` | STAFF_WALK_IN_CARS_PATH |
 | personalData.ownCars (read, own) | `GET /cars` | unchanged | `…/cars-controller.ts` | DRIVER_CARS_PATH |
 | personalData.lookUpPlate (read, staff-scoped, logged) | `GET /cars/:carRef/plate` | `GET /plates/look-up` | `…/cars-controller.ts` | — |
 | audit.readByScope (read, own) | `GET /audit-log` | unchanged | `foundation/audit-log/audit-log-controller.ts` | — |

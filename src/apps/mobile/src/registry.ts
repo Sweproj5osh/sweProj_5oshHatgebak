@@ -2,6 +2,7 @@ import { DriverHome } from './features/driver/DriverHome';
 import { AttendantHome } from './features/attendant/AttendantHome';
 import { InspectorHome } from './features/inspector/InspectorHome';
 import { CommitteeHome } from './features/committee/CommitteeHome';
+import { StaffReports } from './features/staff/StaffReports';
 import type { ComponentType } from 'react';
 
 export type Mode = 'driver' | 'attendant' | 'inspector' | 'committee';
@@ -22,4 +23,6 @@ export const screens: readonly Screen[] = [
   { key: 'attendant-home', role: 'attendant', title: { en: 'Attendant', ar: 'سايس' }, component: AttendantHome },
   { key: 'inspector-home', role: 'inspector', title: { en: 'Inspector', ar: 'مفتش' }, component: InspectorHome },
   { key: 'committee-home', role: 'committee', title: { en: 'Committee', ar: 'اللجنة' }, component: CommitteeHome },
+  { key: 'attendant-reports', role: 'attendant', title: { en: 'Reports', ar: 'البلاغات' }, component: StaffReports },
+  { key: 'inspector-reports', role: 'inspector', title: { en: 'Reports', ar: 'البلاغات' }, component: StaffReports },
 ];
