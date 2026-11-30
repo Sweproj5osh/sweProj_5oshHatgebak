@@ -3,6 +3,8 @@ import { AttendantHome } from './features/attendant/AttendantHome';
 import { InspectorHome } from './features/inspector/InspectorHome';
 import { CommitteeHome } from './features/committee/CommitteeHome';
 import { StaffReports } from './features/staff/StaffReports';
+import { DashboardHome } from './features/dashboard/DashboardHome';
+import { InspectorPriority } from './features/inspector/InspectorPriority';
 import type { ComponentType } from 'react';
 
 export type Mode = 'driver' | 'attendant' | 'inspector' | 'committee';
@@ -25,4 +27,6 @@ export const screens: readonly Screen[] = [
   { key: 'committee-home', role: 'committee', title: { en: 'Committee', ar: 'اللجنة' }, component: CommitteeHome },
   { key: 'attendant-reports', role: 'attendant', title: { en: 'Reports', ar: 'البلاغات' }, component: StaffReports },
   { key: 'inspector-reports', role: 'inspector', title: { en: 'Reports', ar: 'البلاغات' }, component: StaffReports },
+  { key: 'inspector-priority', role: 'inspector', title: { en: 'Priority list', ar: 'قائمة الأولوية' }, component: InspectorPriority },
+  { key: 'committee-dashboard', role: 'committee', title: { en: 'Money check', ar: 'مراجعة النقد' }, component: DashboardHome },
 ];

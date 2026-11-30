@@ -37,6 +37,23 @@ The payment button uses the existing simulated payment contract and requires the
 
 From the repository root, with a development PostgreSQL connection in `POSTGRES_URL`, run `npx tsx demo/01-driver-journey.ts` for the server-side journey. The demo uses isolated test data and covers sign-in, car registration, nearby search, ticket opening and history. The automated driver client tests are in `src/apps/shared-client`.
 
+## Test the committee dashboard and the inspector priority list
+
+The committee's **Money check** screen (web or phone) and the inspector's **Priority list** screen are Zeyad's slice of
+the team work plan. Their data layers are `src/apps/shared-client/committee/` and `src/apps/shared-client/inspector/`,
+tested in process against the composed application (`committee-client.test.ts`, `inspector-client.test.ts`).
+
+1. Sign in as a committee member or the Chair and open **Money check**. Leave the month blank for the current Cairo
+   month or type `YYYY-MM`; a member leaves the district blank (their own), the Chair may name one or leave it blank for
+   all. Expect every district with its totals and its sites ranked by the cash gap; **Drill down** shows a site's closed
+   tickets and deposits. **Audit log** lists the entries the server lets this person see; **Verify the chain** asks the
+   server whether the hash chain is intact.
+2. Sign in as an inspector and open **Priority list**. Type the zone reference and **Show the flags**: attendants away
+   from their site, scans far from the site, licences about to expire, newest first. Under **Plate look-up**, a car
+   reference and a site reference show the plate; every look-up leaves one audit entry naming the inspector.
+3. Switch the phone to airplane mode and tap any button: the screen says "No connection. Nothing was sent; check the
+   signal and try again." and keeps nothing on the device (ADR-09).
+
 ### Preview the driver screens in Expo Go
 
 Start Expo normally, choose **Driver**, tap **Send code**, then leave the code blank and tap **Sign in**. For a fully offline preview, start Expo without a server address. The development build shows the driver screens with empty lists and no authenticated session. The preview cannot read or write server data.
