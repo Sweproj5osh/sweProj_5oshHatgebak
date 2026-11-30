@@ -40,3 +40,29 @@ From the repository root, with a development PostgreSQL connection in `POSTGRES_
 ### Preview the driver screens in Expo Go
 
 Start Expo normally, choose **Driver**, tap **Send code**, then leave the code blank and tap **Sign in**. For a fully offline preview, start Expo without a server address. The development build shows the driver screens with empty lists and no authenticated session. The preview cannot read or write server data.
+
+## Test the attendant and inspector workspaces
+
+The attendant, inspector and staff-report screens (`src/apps/mobile/src/features/attendant`, `inspector` and `staff`)
+talk to the server through the staff client in `src/apps/shared-client/staff`. Their server contracts are on main;
+the staff report routes are the contract expected from the messages-and-complaints slice and answer "unavailable"
+until it lands.
+
+1. Start the HTTPS server with a seeded district, zone and site, an attendant assigned and licensed at the site, and an
+   inspector posted to the site's zone (the licensing module's tests show the calls). Sign in as the attendant.
+2. **My shift**: scan the site's entry code or paste it, then **Clock in**. The screen shows the site the server bound
+   the session to and the cash due today, both from the server. **Clock out** needs the site's exit code.
+3. **Cars and cash**: open a ticket and close it as a driver on another phone, or with the demo scripts. The closed,
+   unpaid ticket appears under **Waiting to pay cash** with its plate; tap **Paid in cash** once. The ticket leaves the
+   list and the cash due on **My shift** grows by its fee. A second tap on the same ticket is refused by the server.
+4. **Assisted ticket**: type a plate and tap **Find the car**, scan the entry code, **Open assisted ticket**; later paste
+   the ticket reference, scan the exit code, **Close assisted ticket**. The fee shown is the server's.
+5. **Deposits**: type the whole-pound amount handed over and tap **Record deposit**. The receipt number and text come
+   back from the server; tap an earlier deposit to show its receipt again.
+6. Sign in as the inspector. Under **Cash deposits**, type the site reference and **Show deposits**; confirm one in a
+   tap, reject another with a reason. An inspector of another zone is refused by the server.
+7. Airplane mode after any tap: the screen says the connection was lost and nothing was saved on the phone; the retry
+   carries the same request id, so the server changes once.
+
+From the repository root, with `POSTGRES_URL` set, `npm test` runs the same flows in process
+(`src/apps/shared-client/staff/staff-client.test.ts`).
