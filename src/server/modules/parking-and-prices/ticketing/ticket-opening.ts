@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { fail, succeed, type Result } from '../../../shared/result';
 import type { Transaction } from '../../../shared/unit-of-work';
-import type { ClockedInAttendant, OpenRefusal, OpenTicketCommand, Ticket, TicketOpening, TicketOpeningDependencies } from './index';
+import { FAR_AWAY_SCAN_METERS, type ClockedInAttendant, type OpenRefusal, type OpenTicketCommand, type Ticket, type TicketOpening, type TicketOpeningDependencies } from './index';
 
 /**
  * The checks run in a fixed order, so a driver who fails several always sees the same reason first: the car is
@@ -11,7 +11,7 @@ import type { ClockedInAttendant, OpenRefusal, OpenTicketCommand, Ticket, Ticket
  * (P15, P28 #32), so no ownership question is asked there.
  */
 export function createTicketOpeningService(dependencies: TicketOpeningDependencies): TicketOpening {
-  const { sites, store, clock, carOwnership } = dependencies;
+  const { sites, store, clock, carOwnership, farAwayScans } = dependencies;
   const newTicketId = dependencies.newTicketId ?? randomUUID;
 
   async function open(
@@ -49,7 +49,23 @@ export function createTicketOpeningService(dependencies: TicketOpeningDependenci
       openedAt: now.toISOString(),
       assisted: attendant !== undefined,
     };
-    return store.openIfPossible(unitOfWork, { requestKey, ticket, capacity });
+    const opened = await store.openIfPossible(unitOfWork, { requestKey, ticket, capacity });
+    if (opened.ok && opened.value.ticketId === ticket.ticketId) {
+      await flagIfFarAway(unitOfWork, opened.value, command, now);
+    }
+    return opened;
+  }
+
+  /** A scan accepted far from the site is flagged in the same unit of work, never refused (task B15); a repeat of the open flags nothing twice. */
+  async function flagIfFarAway(unitOfWork: Transaction, ticket: Ticket, command: OpenTicketCommand, now: Date): Promise<void> {
+    if (farAwayScans === undefined || command.scanLocation === undefined) {
+      return;
+    }
+    const distanceMeters = await sites.distanceFromSite(command.siteId, command.scanLocation);
+    if (distanceMeters === undefined || distanceMeters < FAR_AWAY_SCAN_METERS) {
+      return;
+    }
+    await farAwayScans.raise(unitOfWork, { ticketId: ticket.ticketId, siteId: ticket.siteId, driverRef: ticket.driverRef, distanceMeters: Math.round(distanceMeters), raisedAt: now.toISOString() });
   }
 
   return {

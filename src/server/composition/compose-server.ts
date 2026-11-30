@@ -14,7 +14,6 @@ import {
   type CarPresence,
 } from '../modules/identity-and-registry/accounts-and-access-control/index';
 import { createHashChainedAuditTrail, operations as auditLogOperations, type AuditTrail } from '../modules/foundation/audit-log/index';
-import type { ScheduledJob } from '../modules/foundation/scheduler';
 import { createCashCustody, operations as cashCustodyOperations, type CashCustody } from '../modules/money-and-governance/cash-custody/index';
 import {
   createFakePaymentGateway,
@@ -24,6 +23,11 @@ import {
   type Payments,
 } from '../modules/money-and-governance/payments/index';
 import { operations as priceHistoryOperations } from '../modules/money-and-governance/price-history/index';
+import { createOutboxDeliveryJob } from '../modules/foundation/jobs/outbox-delivery-job';
+import { createRetentionJob } from '../modules/foundation/jobs/retention-job';
+import { createStaleTicketJob } from '../modules/foundation/jobs/stale-ticket-job';
+import { createScheduler, type JobRunReport, type ScheduledJob, type Scheduler } from '../modules/foundation/scheduler/index';
+import { createFarAwayScanFlags, operations as signalsOperations, signalJobs, type AttendantPlace } from '../modules/foundation/signals/index';
 import { createFeeCalculator, createPriceList, type FeeCalculator, type PriceList, type PriceListOptions } from '../modules/parking-and-prices/committee-prices/index';
 import {
   createLicensingAssignmentAttendance,
@@ -42,8 +46,10 @@ import {
   type SiteRegistry,
 } from '../modules/identity-and-registry/sites-and-areas/index';
 import {
+  createTicketClosing,
   operations as ticketingOperations,
   type CarOwnership,
+  type FarAwayScanFlags,
   type PlateLookup,
   type TicketStore,
   type TicketingSites,
@@ -55,6 +61,7 @@ import { KeyedSerialQueue } from '../shared/keyed-serial-queue';
 import type { Operation } from '../shared/operation-contract';
 import { succeed } from '../shared/result';
 import { SerialQueue } from '../shared/serial-queue';
+import type { SystemActions } from '../shared/system-action';
 import type { TokenIssuer } from '../shared/token-issuer';
 import type { TableAccess } from '../shared/unit-of-work';
 import type { AccessChecks } from '../http/auth/access-checks';
@@ -63,6 +70,7 @@ import { createTokenIssuer } from '../http/auth/token-issuer';
 import { bootstrapFirstChair, type BootstrapOutcome } from './bootstrap';
 import { createPendingPaymentsJob } from './pending-payments-job';
 import { createRequestHandler, type RequestHandler } from '../http/handle-request';
+import { createSystemActions } from '../http/system-actions';
 import { foundationOperations } from './foundation-operations';
 import { OperationRegistry } from '../http/registry';
 import type { UnitOfWorkResourcesFactory } from '../http/unit-of-work-resources';
@@ -78,6 +86,8 @@ export interface ModuleDependencies {
   /** Amina's cash custody module as composed (Area 4): deposits with system-issued receipts, confirmed by the zone's inspector (ADR-12). */
   readonly cashCustody: CashCustody;
   readonly clock: Clock;
+  /** Where ticketing flags a scan far from its site (task B15); the signals component keeps and serves the flags. */
+  readonly farAwayScans: FarAwayScanFlags;
   /** Ticketing asks this for every fee and never computes one (Rule C). */
   readonly fees: FeeCalculator;
   /** Lino's licensing, assignment and attendance module as composed (Area 2). */
@@ -116,6 +126,7 @@ export function composeRegistry(dependencies: ModuleDependencies, additionalOper
     ...licensingOperations(dependencies),
     ...paymentsOperations(dependencies),
     ...priceHistoryOperations(dependencies),
+    ...signalsOperations({ siteRegistry: dependencies.siteRegistry }),
     ...sitesOperations(dependencies),
     ...ticketingOperations(dependencies),
     ...foundationOperations,
@@ -170,6 +181,8 @@ export interface ApplicationOptions {
    */
   readonly operations?: readonly Operation[];
   readonly subscribers?: readonly EventSubscriber[];
+  /** Test-only jobs registered with the scheduler beside the composed ones. */
+  readonly additionalJobs?: readonly ScheduledJob[];
 }
 
 export interface ComposedApplication {
@@ -182,16 +195,22 @@ export interface ComposedApplication {
   readonly audit: AuditTrail;
   readonly outbox: PostgresOutboxStore;
   readonly outboxDelivery: OutboxDeliveryJob;
+  /** The scheduler with every composed job registered (ADR-28); main.ts ticks it through `runDueJobs`. */
+  readonly scheduler: Scheduler;
+  /** The jobs the scheduler holds, in registration order, so a test can reach one by name. */
+  readonly jobs: readonly ScheduledJob[];
+  /** The audited unit of work for writes no person triggers, as the jobs use it. */
+  readonly systemActions: SystemActions;
   readonly permissions: PermissionTable;
   readonly registry: OperationRegistry;
   /** What the modules' operations(dependencies) received, for tests that exercise a port such as the token issuer. */
   readonly moduleDependencies: ModuleDependencies;
   /** Amina's payments module as composed, so the tests reach its ledger and reads beside the entry point. */
   readonly payments: Payments;
-  /** The time-driven jobs the scheduler runs (Z11): today the settling of pending payments (C5). */
-  readonly jobs: readonly ScheduledJob[];
   /** Creates the first Chair from the environment once (Q2); main.ts calls it at start-up. */
   bootstrapFirstChair(environment: NodeJS.ProcessEnv): Promise<BootstrapOutcome>;
+  /** One scheduler tick at the server clock's now. */
+  runDueJobs(): Promise<JobRunReport>;
 }
 
 /**
@@ -262,6 +281,17 @@ export function compose(options: ApplicationOptions, standIns: StandIns): Compos
       };
     },
   };
+  const systemActions = createSystemActions(resources);
+  const outboxDelivery = new OutboxDeliveryJob(outbox, options.subscribers ?? [], clock);
+  const scheduler = createScheduler({ database, reportFailure: (message) => console.error(message) });
+  const jobs = [
+    ...composedJobs(moduleDependencies, { database, systemActions, clock, outboxDelivery }),
+    createPendingPaymentsJob(moduleDependencies.payments, resources),
+    ...(options.additionalJobs ?? []),
+  ];
+  for (const job of jobs) {
+    scheduler.register(job);
+  }
   const handle = createRequestHandler({
     registry,
     permissions,
@@ -281,14 +311,45 @@ export function compose(options: ApplicationOptions, standIns: StandIns): Compos
     signInCodes,
     audit,
     outbox,
-    outboxDelivery: new OutboxDeliveryJob(outbox, options.subscribers ?? [], clock),
+    outboxDelivery,
+    scheduler,
+    jobs,
+    systemActions,
     permissions,
     registry,
     moduleDependencies,
     payments: moduleDependencies.payments,
-    jobs: [createPendingPaymentsJob(moduleDependencies.payments, resources)],
     bootstrapFirstChair: (environment) => bootstrapFirstChair(environment, { accounts, audit, resources }),
+    runDueJobs: () => scheduler.runDueJobs(clock.now()),
   };
+}
+
+interface JobConstruction {
+  readonly database: TableAccess;
+  readonly systemActions: SystemActions;
+  readonly clock: Clock;
+  readonly outboxDelivery: OutboxDeliveryJob;
+}
+
+/**
+ * The jobs the team owns (ADR-28): outbox delivery, the stale-ticket sweep (Z12), retention (Z13), the occupancy
+ * snapshots and the licence-expiry flags (the signals). Owners add theirs here.
+ */
+function composedJobs(dependencies: ModuleDependencies, construction: JobConstruction): readonly ScheduledJob[] {
+  const { database, systemActions, clock, outboxDelivery } = construction;
+  const { sites, tickets, prices, fees, licensing, siteRegistry } = dependencies;
+  const closing = createTicketClosing({ sites, store: tickets, clock, prices, fees });
+  const placeOfAttendant = async (attendantId: string): Promise<AttendantPlace | undefined> => {
+    const siteId = await licensing.assignments.siteOf(attendantId);
+    const located = siteId === undefined ? undefined : await siteRegistry.locateSite(siteId);
+    return siteId === undefined || located === undefined ? undefined : { siteId, ...located };
+  };
+  return [
+    createOutboxDeliveryJob(outboxDelivery),
+    createStaleTicketJob({ database, tickets, closing, systemActions, clock }),
+    createRetentionJob({ tickets, systemActions, clock }),
+    ...signalJobs({ database, tickets, sites, clock, licences: licensing.licences, placeOfAttendant, systemActions }),
+  ];
 }
 
 function registryFor(options: ApplicationOptions, dependencies: ModuleDependencies): OperationRegistry {
@@ -314,6 +375,7 @@ function moduleDependenciesFor(
     accounts: area2.accounts,
     carOwnership: ports.carOwnership,
     cashCustody: createCashCustody({ authorization: area2.accounts.authorization, places: area2.siteRegistry, clock: foundation.clock }),
+    farAwayScans: createFarAwayScanFlags(),
     fees: createFeeCalculator(),
     licensing: area2.licensing,
     paymentGateway,

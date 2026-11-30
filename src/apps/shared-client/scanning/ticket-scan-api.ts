@@ -15,6 +15,8 @@ export interface OpenTicketScanInput {
   readonly siteId: SiteId;
   readonly carRef: string;
   readonly entryCode: string;
+  /** The phone's position at the scan, when the app has it; the server measures it against the site and keeps only a flag (task B15). */
+  readonly scanLocation?: { readonly latitude: number; readonly longitude: number };
 }
 
 export interface CloseTicketScanInput {

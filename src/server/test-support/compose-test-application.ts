@@ -62,6 +62,8 @@ const TICKETING_PORTS_FOR_TESTS: TicketingPorts = {
     verifyExitCode: async (code, siteId) => (code === `exit-${siteId}` ? succeed(siteId) : fail('forged')),
     isOpenAt: async () => true,
     capacityOf: async () => STAND_IN_CAPACITY,
+    // Every site sits at the equator and the meridian: a scan's latitude in thousandths of a degree is its distance in metres.
+    distanceFromSite: async (_siteId, point) => Math.abs(point.latitude) * 1000,
   },
   carOwnership: { carBelongsTo: async () => true },
   plates: { readPlate: async () => fail('not resolvable') },

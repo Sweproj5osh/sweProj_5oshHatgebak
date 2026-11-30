@@ -36,6 +36,9 @@ check, as an unknown path does.
 | attendance.recordLocation (telemetry) | `POST /location-readings` | `POST /attendance/location-readings` | `…/attendance-controller.ts` | — |
 | attendance.offSiteFlags (read, staff-scoped) | `GET /off-site-flags` | `GET /attendance/off-site-flags` | `…/attendance-controller.ts` | — |
 | assignments.appointMember (write) | `PUT /member-appointments/:memberId` | `POST /assignments/members` | `…/assignments-controller.ts` | — |
+| signals.occupancy (read, staff-scoped) | `GET /sites/:siteId/occupancy` | new | `foundation/signals/occupancy.ts` | — |
+| signals.licenceExpiryFlags (read, staff-scoped) | `GET /licence-expiry-flags` | new | `foundation/signals/licence-expiry.ts` | — |
+| signals.farAwayScanFlags (read, staff-scoped) | `GET /far-away-scan-flags` | new | `foundation/signals/far-away-scans.ts` | — |
 | sites.createDistrict (write) | `POST /districts` | unchanged | `identity-and-registry/sites-and-areas/districts-controller.ts` | — |
 | sites.relabelDistrict (write) | `PATCH /districts/:districtId` | `POST /districts/label` | `…/districts-controller.ts` | — |
 | sites.createZone (write) | `POST /zones` | unchanged | `identity-and-registry/sites-and-areas/zones-controller.ts` | — |
@@ -49,7 +52,7 @@ check, as an unknown path does.
 | sites.statusNow (read, open) | `GET /sites/:siteId/status` | `GET /sites/status` | `…/sites-controller.ts` | — |
 | sites.nearby (read, open) | `GET /sites` | `GET /sites/nearby` | `…/sites-controller.ts` | DRIVER_MAP_NEARBY_PATH |
 | sites.capacityHistory (read, staff-scoped) | `GET /sites/:siteId/capacity-changes` | `GET /sites/capacity-history` | `…/sites-controller.ts` | — |
-| ticketing.openTicket (write) | `POST /tickets` | `POST /tickets/open` | `parking-and-prices/ticketing/tickets-controller.ts` | DRIVER_OPEN_TICKET_PATH |
+| ticketing.openTicket (write; optional `latitude`, `longitude` of the scan, measured against the site and dropped from the audit entry, task B15) | `POST /tickets` | `POST /tickets/open` | `parking-and-prices/ticketing/tickets-controller.ts` | DRIVER_OPEN_TICKET_PATH |
 | ticketing.closeTicket (write) | `POST /tickets/:ticketId/closure` | `POST /tickets/close` | `…/tickets-controller.ts` | DRIVER_CLOSE_TICKET_PATH |
 | ticketing.openAssistedTicket (write) | `POST /assisted-tickets` | `POST /tickets/open-assisted` | `parking-and-prices/ticketing/assisted-tickets-controller.ts` | — |
 | ticketing.closeAssistedTicket (write) | `POST /assisted-tickets/:ticketId/closure` | `POST /tickets/close-assisted` | `…/assisted-tickets-controller.ts` | — |

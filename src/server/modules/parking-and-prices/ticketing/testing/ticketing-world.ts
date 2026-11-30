@@ -136,6 +136,12 @@ export class FakeSites implements TicketingSites {
     await Promise.resolve();
     return this.capacities.get(siteId);
   }
+
+  /** Every site sits at the equator and the meridian: the distance is the point's latitude in thousandths of a degree, as metres. */
+  async distanceFromSite(siteId: SiteId, point: { readonly latitude: number }): Promise<number | undefined> {
+    await Promise.resolve();
+    return this.capacities.has(siteId) ? Math.abs(point.latitude) * 1000 : undefined;
+  }
 }
 
 export const START = new Date('2026-11-09T08:00:00Z');

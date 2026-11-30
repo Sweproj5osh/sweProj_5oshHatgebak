@@ -1,6 +1,7 @@
+import type { DomainEvent } from '../../../shared/events/event';
 import { ALL_ROLES } from '../../../shared/identifiers';
 import { refuse, respond, type Operation, type WriteOperation, type AuditDetail, type ReadContext, type ReadOperation, type ReadOutcome } from '../../../shared/operation-contract';
-import type { OpenRefusal, TicketOpening, CloseRefusal, Ticket, TicketClosing, TicketCounts, TicketReading } from './index';
+import type { OpenRefusal, TicketOpening, CloseRefusal, ScanLocation, Ticket, TicketClosing, TicketCounts, TicketReading } from './index';
 import { SAMPLE_CAR, SAMPLE_ENTRY_CODE, SAMPLE_SITE, SAMPLE_EXIT_CODE, SAMPLE_TICKET, type SampleSeeder } from './sample-rows';
 import { TicketReadRefusal, type TicketReadReason } from './ticket-reading';
 import type { TicketStore } from './ticket-store';
@@ -27,7 +28,9 @@ export function createOpenTicketOperation(opening: TicketOpening): Operation {
     method: 'POST',
     path: '/tickets',
     allowedRoles: ['driver'],
-    bodySchema: { fields: { siteId: 'string', carRef: 'string', entryCode: 'string' } },
+    bodySchema: { fields: { siteId: 'string', carRef: 'string', entryCode: 'string', latitude: { optional: 'number' }, longitude: { optional: 'number' } } },
+    // The phone's position is measured against the site and never kept (task B15, Rule F): the audit entry drops it.
+    audit: { omit: ['latitude', 'longitude'] },
     examples: { valid: { siteId: SAMPLE_SITE, carRef: SAMPLE_CAR, entryCode: SAMPLE_ENTRY_CODE }, invalid: { siteId: 7 } },
     async handle({ actor, requestId, body, transaction }) {
       const opened = await opening.openTicket(transaction, {
@@ -36,6 +39,7 @@ export function createOpenTicketOperation(opening: TicketOpening): Operation {
         carRef: String(body['carRef']),
         siteId: String(body['siteId']),
         entryCode: String(body['entryCode']),
+        ...scanLocationIn(body),
       });
       if (!opened.ok) {
         return { response: refuse(STATUS_FOR_OPEN_REFUSAL[opened.error], opened.error) };
@@ -44,6 +48,13 @@ export function createOpenTicketOperation(opening: TicketOpening): Operation {
     },
   };
   return operation;
+}
+
+/** The scan location rides along only when the app sent both numbers; one alone is ignored. */
+function scanLocationIn(body: Readonly<Record<string, unknown>>): { readonly scanLocation?: ScanLocation } {
+  const latitude = body['latitude'];
+  const longitude = body['longitude'];
+  return typeof latitude === 'number' && typeof longitude === 'number' ? { scanLocation: { latitude, longitude } } : {};
 }
 
 export const STATUS_FOR_CLOSE_REFUSAL: Readonly<Record<CloseRefusal, number>> = {
@@ -58,6 +69,14 @@ export const STATUS_FOR_CLOSE_REFUSAL: Readonly<Record<CloseRefusal, number>> = 
 };
 
 export const TICKET_CLOSED_TOPIC = 'ticket.closed';
+
+/** The event every close publishes, by scan or by the stale-ticket sweep (task Z12), with the same payload. */
+export function ticketClosedEvent(ticket: Ticket): DomainEvent {
+  return {
+    topic: TICKET_CLOSED_TOPIC,
+    payload: { ticketId: ticket.ticketId, siteId: ticket.siteId, driverRef: ticket.driverRef, closedAt: ticket.closedAt, fee: ticket.fee },
+  };
+}
 
 /**
  * What the one audit entry of a close says about the fee: when a lookup the fee depends on failed (residency, a free
@@ -93,10 +112,7 @@ export function createCloseTicketOperation(closing: TicketClosing, store: Ticket
         return { response: refuse(STATUS_FOR_CLOSE_REFUSAL[closed.error], closed.error) };
       }
       const { value } = closed;
-      events.publish({
-        topic: TICKET_CLOSED_TOPIC,
-        payload: { ticketId: value.ticketId, siteId: value.siteId, driverRef: value.driverRef, closedAt: value.closedAt, fee: value.fee },
-      });
+      events.publish(ticketClosedEvent(value));
       return { response: respond(200, { ticket: value }), audit: feeAuditDetail(value) };
     },
   };

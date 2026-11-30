@@ -39,3 +39,4 @@ qualities are from ADR-01.
 | [ADR-25](ADR-25-admin-web-shell.md) | Mobile role screens, committee browser shell and English/Arabic interface |
 | [ADR-26](ADR-26-driver-device-access.md) | Foreground location and camera scanning for drivers |
 | [ADR-27](ADR-27-ownership-follows-the-work-plan.md) | Ownership follows the team work plan; small additive cross-area changes, named and reviewed |
+| [ADR-28](ADR-28-scheduler-claims-each-due-time-once.md) | The scheduler claims each due time once in PostgreSQL and retries a failed one three times |

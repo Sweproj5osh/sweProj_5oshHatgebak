@@ -48,7 +48,7 @@ Privacy (Law 151 of 2020) is a constraint, obeyed not ranked. Performance, scala
 | `money-and-governance/approvals.ts` | `ApprovalDesk` | Amina (Teammate C) | may fail |
 | `messages-and-complaints/complaints-inspections-ratings.ts` | `Complaints`, `Inspections`, `Scores` | Mahi (Teammate D) | may fail |
 | `money-and-governance/money-check-dashboard.ts` | `MoneyCheck` | Amina (Teammate C) | may fail |
-| `foundation/scheduler.ts` | none (it calls others) | The team | may fail |
+| `foundation/scheduler` | none (it calls others) | The team | may fail |
 | `messages-and-complaints/notifications.ts` | `Notifier`, port `MessageDelivery` | Mahi (Teammate D) | may fail |
 | `messages-and-complaints/evidence.ts` | `EvidenceStore`, port `PhotoStorage` | Mahi (Teammate D) | may fail |
 

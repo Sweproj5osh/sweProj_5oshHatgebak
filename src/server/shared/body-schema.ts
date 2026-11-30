@@ -7,7 +7,7 @@ import { fail, succeed, type Result } from './result';
  */
 export type ScalarKind = 'string' | 'number' | 'boolean';
 export type ListElementKind = ScalarKind | 'point';
-export type FieldKind = ScalarKind | 'localDateTime' | { readonly list: ListElementKind };
+export type FieldKind = ScalarKind | 'localDateTime' | { readonly list: ListElementKind } | { readonly optional: ScalarKind };
 
 export const LOCAL_DATE_TIME_KIND = 'localDateTime';
 
@@ -47,7 +47,7 @@ function declaredFieldProblems(schema: BodySchema, body: Record<string, unknown>
   return Object.entries(schema.fields).flatMap(([field, kind]) => {
     const value = body[field];
     if (value === undefined) {
-      return [`field "${field}" is required`];
+      return isOptional(kind) ? [] : [`field "${field}" is required`];
     }
     return problemsWith(field, kind, value);
   });
@@ -59,7 +59,15 @@ function unknownFields(schema: BodySchema, body: Record<string, unknown>): strin
     .map((field) => `field "${field}" is not part of this operation`);
 }
 
+function isOptional(kind: FieldKind): kind is { readonly optional: ScalarKind } {
+  return typeof kind === 'object' && 'optional' in kind;
+}
+
 function problemsWith(field: string, kind: FieldKind, value: unknown): string[] {
+  if (isOptional(kind)) {
+    const problem = scalarProblem(kind.optional, value);
+    return problem === undefined ? [] : [`field "${field}" ${problem}`];
+  }
   if (typeof kind === 'object') {
     return listProblems(field, kind.list, value);
   }

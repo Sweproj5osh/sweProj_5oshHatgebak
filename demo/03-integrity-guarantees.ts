@@ -68,6 +68,7 @@ async function main(): Promise<void> {
       verifyExitCode: async (code, siteId) => (code === `exit-${siteId}` ? succeed(siteId) : fail('forged')),
       isOpenAt: async () => true,
       capacityOf: async () => 5,
+      distanceFromSite: async () => undefined,
     },
     carOwnership: { carBelongsTo: async () => true },
     store: raceStore,
