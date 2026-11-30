@@ -37,6 +37,10 @@ export function createPriceList(options: PriceListOptions): PriceList {
       return stored === undefined ? noPriceKnown : { found: true, version: stored.version };
     },
 
+    async versionsFor(siteId: string): Promise<readonly PriceVersion[]> {
+      return (versionsBySite.get(siteId) ?? []).map((stored) => stored.version);
+    },
+
     async applyApprovedVersion(version: PriceVersion, approvalRequestId: string): Promise<ApplyVersionOutcome> {
       if (approvalRequestId === '' || !(await options.isApproved(approvalRequestId))) {
         return { applied: false, reason: 'approval request not approved' };

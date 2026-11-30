@@ -38,3 +38,4 @@ qualities are from ADR-01.
 | [ADR-24](ADR-24-the-team-decides.md) | The team decides; any other teammate's review merges a pull request |
 | [ADR-25](ADR-25-admin-web-shell.md) | Mobile role screens, committee browser shell and English/Arabic interface |
 | [ADR-26](ADR-26-driver-device-access.md) | Foreground location and camera scanning for drivers |
+| [ADR-27](ADR-27-ownership-follows-the-work-plan.md) | Ownership follows the team work plan; small additive cross-area changes, named and reviewed |

@@ -161,7 +161,7 @@ describe('B3 accepting new versions only from the approvals area', () => {
 
   it('offers no way to add a version other than applyApprovedVersion', () => {
     const priceList = priceListApproving();
-    expect(Object.keys(priceList).sort()).toEqual(['applyApprovedVersion', 'versionValidAt']);
+    expect(Object.keys(priceList).sort()).toEqual(['applyApprovedVersion', 'versionValidAt', 'versionsFor']);
   });
 
   it('refuses a second version that starts at the same moment as an existing one for the same site', async () => {

@@ -33,8 +33,11 @@ and the folder map in [docs/architecture/overview.md](docs/architecture/overview
 | The team (Area 1) | `foundation/`: `audit-log`, `scheduler`, plus the foundation: `src/server/http`, `src/server/composition`, `src/server/shared`, `src/server/adapters`, `src/server/test-support`, `src/fitness`, `db/` |
 | Lino (Teammate A) (Area 2) | `identity-and-registry/`: `accounts-and-access-control`, `sites-and-areas`, `licensing-assignment-attendance` |
 | Karim (Teammate B) (Area 3) | `parking-and-prices/`: `committee-prices`, `ticketing` |
-| Amina (Teammate C) (Area 4) | `money-and-governance/`: `payments`, `cash-custody`, `approvals`, `money-check-dashboard` |
+| Amina (Teammate C) (Area 4) | `money-and-governance/`: `payments`, `cash-custody`, `price-history`, `approvals`, `money-check-dashboard` |
 | Mahi (Teammate D) (Area 5) | `messages-and-complaints/`: `notifications`, `evidence`, `complaints-inspections-ratings` |
+
+Since the team work plan ([docs/team/WORK_PLAN.md](docs/team/WORK_PLAN.md)), who changes a component follows the plan's
+slices, not this table; the table names each component's original steward ([ADR-27](docs/adr/ADR-27-ownership-follows-the-work-plan.md)).
 
 ## Running things
 ```bash

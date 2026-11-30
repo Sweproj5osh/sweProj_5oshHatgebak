@@ -20,6 +20,7 @@ check, as an unknown path does.
 | personalData.addCar (write) | `POST /cars` | unchanged | `identity-and-registry/accounts-and-access-control/cars-controller.ts` | DRIVER_CARS_PATH |
 | signIn.setCommitteePassword (write) | `PUT /people/:personId/committee-password` | `POST /committee/password` | `…/people-controller.ts` | — |
 | personalData.erase (write) | `POST /erasures` | `POST /people/erasure` | `…/people-controller.ts` | — |
+| personalData.findOrCreateWalkInCar (write; attendant, for an assisted ticket: the plate in, the car and walk-in driver references out; ADR-27) | `POST /walk-in-cars` | new | `…/cars-controller.ts` | STAFF_WALK_IN_CARS_PATH |
 | personalData.ownCars (read, own) | `GET /cars` | unchanged | `…/cars-controller.ts` | DRIVER_CARS_PATH |
 | personalData.lookUpPlate (read, staff-scoped, logged) | `GET /cars/:carRef/plate` | `GET /plates/look-up` | `…/cars-controller.ts` | — |
 | audit.readByScope (read, own) | `GET /audit-log` | unchanged | `foundation/audit-log/audit-log-controller.ts` | — |
@@ -61,4 +62,23 @@ check, as an unknown path does.
 | example.inspector.confirmDeposit (write) | `POST /example/deposit-confirmations` | unchanged | `server/composition/foundation-operations.ts` | — |
 | example.member.fileRequest (write) | `POST /example/requests` | unchanged | `server/composition/foundation-operations.ts` | — |
 | example.chair.approveRequest (write) | `POST /example/approvals` | unchanged | `server/composition/foundation-operations.ts` | — |
-| payments.payInApp (write; registered by its tests only, not yet composed) | `POST /payments` | `POST /payments/app` | `money-and-governance/payments/payments-controller.ts` | DRIVER_PAY_PATH |
+| payments.payInApp (write) | `POST /payments` | `POST /payments/app` | `money-and-governance/payments/payments-controller.ts` | DRIVER_PAY_PATH |
+| payments.addCorrection (write; member or Chair, reason mandatory) | `POST /payments/:paymentId/corrections` | new | `…/payments-controller.ts` | — |
+| payments.tickCash (write; the attendant whose session is bound to the ticket's site) | `POST /cash-ticks` | new | `money-and-governance/payments/cash-controller.ts` | — |
+| payments.cashDue (read, own; the attendant's own site, query `shiftDay` as `YYYY-MM-DD`, default today in Cairo) | `GET /cash-due` | new | `…/cash-controller.ts` | — |
+| payments.cashList (read, own, logged; the attendant's own site: cars parked now and cars waiting to pay cash, with plates) | `GET /sites/:siteId/cash-list` | new | `…/cash-controller.ts` | — |
+
+| cashCustody.recordDeposit (write; the attendant's bound site, the shift is today in Cairo, body carries the amount only) | `POST /deposits` | new | `money-and-governance/cash-custody/deposits-controller.ts` | — |
+| cashCustody.ownDeposits (read, own) | `GET /own-deposits` | new | `…/deposits-controller.ts` | — |
+| cashCustody.siteDeposits (read, staff-scoped; query `siteId` required) | `GET /deposits` | new | `…/deposits-controller.ts` | — |
+| cashCustody.confirmDeposit (write; the inspector of the site's zone, ADR-12) | `POST /deposits/:depositId/confirmation` | `POST /example/deposit-confirmations` (the foundation's example) | `…/deposits-controller.ts` | — |
+| cashCustody.rejectDeposit (write; the same inspector, reason mandatory) | `POST /deposits/:depositId/rejection` | new | `…/deposits-controller.ts` | — |
+
+| prices.history (read, open; every version of a site, earliest first, and the one in force now) | `GET /sites/:siteId/prices` | new | `money-and-governance/price-history/index.ts` | — |
+| prices.current (read, open; 404 "no price known" without one) | `GET /sites/:siteId/prices/current` | new | `…/price-history/index.ts` | — |
+| ticketing.frequentSites (read, own; the driver's sites, most visited first, task B16) | `GET /frequent-sites` | new | `parking-and-prices/ticketing/tickets-controller.ts` | — |
+
+Registration order: cash custody's five operations follow the audit log's and precede licensing's; payments' five follow
+licensing's and precede the price-history reads, which precede sites' (`composeRegistry`, alphabetical by module). The
+reconciliation of pending payments (`payments.settlePendingPayments`) is not a route: it is a scheduled job run as the system actor
+(`src/server/composition/pending-payments-job.ts`).

@@ -26,6 +26,32 @@ export function addCar(accounts: AccountsAndAccessControl): WriteOperation {
 
 const CAR_REFUSAL_STATUS: Readonly<Record<CarRefusal, number>> = { 'not a driver': 403, 'invalid plate': 400 };
 
+/**
+ * An attendant opening an assisted ticket for a driver without a phone names the car by its plate (P15, P28 #32): the
+ * car already saved under that plate, or a new car owned by a new walk-in driver, created inside this write's unit of
+ * work. The answer carries the two references Ticketing takes; the audit entry keeps the car reference in place of the
+ * plate (P2). Added for the attendant screens of the team work plan (ADR-27).
+ */
+export function findOrCreateWalkInCar(accounts: AccountsAndAccessControl): WriteOperation {
+  return {
+    kind: 'write',
+    name: 'personalData.findOrCreateWalkInCar',
+    method: 'POST',
+    path: '/walk-in-cars',
+    allowedRoles: ['attendant'],
+    bodySchema: { fields: { plate: 'string' } },
+    audit: { replace: { plate: 'carRef' } },
+    examples: { valid: { plate: 'ABC 123' }, invalid: {} },
+    async handle({ body, transaction }) {
+      const found = await accounts.personalData.findOrCreateCarByPlate(transaction, String(body['plate']));
+      if (!found.ok) {
+        return { response: refuse(400, found.error) };
+      }
+      return { response: respond(201, found.value), audit: { references: { carRef: found.value.carRef }, subjectPersonIds: [found.value.driverRef] } };
+    },
+  };
+}
+
 /** A driver's own cars, for the driver's own screen: one's own data, so nothing for accountability to gain (P9). */
 export function readOwnCars(accounts: AccountsAndAccessControl): ReadOperation {
   return {

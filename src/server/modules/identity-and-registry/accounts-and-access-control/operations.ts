@@ -1,6 +1,6 @@
 import type { Operation } from '../../../shared/operation-contract';
 import type { AccountsAndAccessControl } from './index';
-import { addCar, lookUpPlate, readOwnCars } from './cars-controller';
+import { addCar, findOrCreateWalkInCar, lookUpPlate, readOwnCars } from './cars-controller';
 import { createPerson, erasePerson, setCommitteePassword } from './people-controller';
 import { requestSignInCode, signIn, signInWithSecondStep } from './sign-in-controller';
 
@@ -23,6 +23,7 @@ export function accountsOperations({ accounts, signInCodeSecret }: AccountsOpera
     signInWithSecondStep(accounts, signInCodeSecret),
     createPerson(accounts),
     addCar(accounts),
+    findOrCreateWalkInCar(accounts),
     setCommitteePassword(accounts),
     erasePerson(accounts),
     readOwnCars(accounts),

@@ -32,3 +32,12 @@ createHttpsServer(application.handle, certificate).listen(port, () => {
   console.log(`Street parking server listening on https://localhost:${port}, storing in PostgreSQL`);
   console.log(`Permission table holds ${application.permissions.operationCount()} operations`);
 });
+
+// Until the team's scheduler lands (Z11), every composed job runs on a plain timer: due once a minute, failures logged, never fatal.
+const JOB_TICK_MILLISECONDS = 60_000;
+setInterval(() => {
+  const dueAt = new Date();
+  for (const job of application.jobs) {
+    job.run(dueAt).catch((error: unknown) => console.error(`Job ${job.name} failed: ${error instanceof Error ? error.message : String(error)}`));
+  }
+}, JOB_TICK_MILLISECONDS).unref();

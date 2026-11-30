@@ -39,7 +39,7 @@ function read(name: string, path: string, scope: ReadScope, allowedRoles: ReadOp
 
 const siteConfiguration = read('sites.isOpen', '/sites/open', 'open', ['chair']);
 const ownTickets = read('tickets.mine', '/my/tickets', 'own', ['driver']);
-const cashDue = read('payments.cashDue', '/cash-due', 'staff-scoped', ['attendant', 'inspector', 'member', 'chair']);
+const cashDue = read('example.cashDue', '/example/cash-due', 'staff-scoped', ['attendant', 'inspector', 'member', 'chair']);
 
 function application(checks: AccessChecks) {
   return testApplication({ accessChecks: checks,
@@ -74,22 +74,22 @@ describe('read scopes (P10)', () => {
   it('staff-scoped: the role table applies, then Authorization is asked with the place the query names', async () => {
     const { checks, asked } = accessChecksAllowing('inspector-1');
     const { handle } = application(checks);
-    const inspector = await handle(readRequest('/cash-due', tokenFor('inspector'), { siteId: 'site-1', shiftId: 'morning' }));
-    const attendant = await handle(readRequest('/cash-due', tokenFor('attendant'), { siteId: 'site-1' }));
-    const driver = await handle(readRequest('/cash-due', tokenFor('driver'), { siteId: 'site-1' }));
+    const inspector = await handle(readRequest('/example/cash-due', tokenFor('inspector'), { siteId: 'site-1', shiftId: 'morning' }));
+    const attendant = await handle(readRequest('/example/cash-due', tokenFor('attendant'), { siteId: 'site-1' }));
+    const driver = await handle(readRequest('/example/cash-due', tokenFor('driver'), { siteId: 'site-1' }));
     expect(inspector.status).toBe(200);
     expect(attendant.status).toBe(403);
     expect(driver.status).toBe(403);
     expect(asked).toEqual([
-      { personId: 'inspector-1', operation: 'payments.cashDue', scope: { siteId: 'site-1' } },
-      { personId: 'attendant-1', operation: 'payments.cashDue', scope: { siteId: 'site-1' } },
+      { personId: 'inspector-1', operation: 'example.cashDue', scope: { siteId: 'site-1' } },
+      { personId: 'attendant-1', operation: 'example.cashDue', scope: { siteId: 'site-1' } },
     ]);
   });
 
   it('staff-scoped: a query naming no place asks for the system-wide scope', async () => {
     const { checks, asked } = accessChecksAllowing('chair-1');
     const { handle } = application(checks);
-    await handle(readRequest('/cash-due', tokenFor('chair')));
+    await handle(readRequest('/example/cash-due', tokenFor('chair')));
     expect(asked[0]?.scope).toEqual({});
   });
 });

@@ -64,9 +64,9 @@ export class ServerCall {
     this.token = options.token ?? (() => undefined);
   }
 
-  /** A write: always carries the request id, so a retry after a lost answer changes the server once (Rule H). */
-  write(path: string, requestId: RequestId, body: Readonly<Record<string, unknown>>): Promise<ServerAnswer> {
-    return this.send({ method: 'POST', path, query: {}, headers: this.headers(requestId), body });
+  /** A write: always carries the request id, so a retry after a lost answer changes the server once (Rule H). POST unless the route says otherwise (ADR-22: clock-out is a PATCH). */
+  write(path: string, requestId: RequestId, body: Readonly<Record<string, unknown>>, method: Exclude<HttpMethod, 'GET'> = 'POST'): Promise<ServerAnswer> {
+    return this.send({ method, path, query: {}, headers: this.headers(requestId), body });
   }
 
   /** A plain read: the answer is the committed rows, nothing is written. */

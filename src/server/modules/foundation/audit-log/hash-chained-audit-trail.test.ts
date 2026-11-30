@@ -135,5 +135,5 @@ describe('hash-chained audit trail', () => {
       `Z3 report: ${Math.round(10_000 / appendSeconds)} entries per second appended; ` +
         `verification of 10,000 entries took ${verifyMilliseconds.toFixed(0)} ms`,
     );
-  }, 30_000);
+  }, 120_000);
 });

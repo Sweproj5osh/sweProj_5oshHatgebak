@@ -28,7 +28,7 @@ describe('the reads declare their scope (P10)', () => {
   it('own for a driver’s tickets, status and receipt; open for the free-space count; the receipt is a logged read of personal data (P9)', async () => {
     const { app } = await application();
     const reads = Object.fromEntries(app.registry.reads().filter((read) => read.name.startsWith('ticketing.')).map((read) => [read.name, read]));
-    expect(Object.keys(reads).sort()).toEqual(['ticketing.freeSpaces', 'ticketing.receipt', 'ticketing.ticketHistory', 'ticketing.ticketStatus']);
+    expect(Object.keys(reads).sort()).toEqual(['ticketing.freeSpaces', 'ticketing.frequentSites', 'ticketing.receipt', 'ticketing.ticketHistory', 'ticketing.ticketStatus']);
     expect(reads['ticketing.ticketHistory']?.scope).toBe('own');
     expect(reads['ticketing.ticketStatus']?.scope).toBe('own');
     expect(reads['ticketing.receipt']).toMatchObject({ scope: 'own', logged: true, audit: { touchesPersonalData: true } });
