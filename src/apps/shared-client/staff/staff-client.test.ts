@@ -90,7 +90,9 @@ describe('Staff App attendant mode through the client', () => {
     expect(lost).toBeInstanceOf(ServerTransportError);
     expect(staffError(lost)).toContain('Connection lost');
     expect(retried.ticketId).toBe('ticket-waiting');
-    expect(new Set(seen).size).toBe(1);
+    expect(seen).toHaveLength(3);
+    expect(seen[1]).toBe(seen[0]);
+    expect(seen[2]).not.toBe(seen[0]);
     expect(staffError(refused)).toBe('unknown ticket');
     expect(await application.database.list('payments.payments')).toHaveLength(1);
   });

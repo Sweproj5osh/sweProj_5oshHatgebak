@@ -130,11 +130,13 @@ export class PaymentLedgerService implements PaymentLedger {
     };
     await this.store.add(tick);
     const marked = await this.dependencies.ticketDesk.changePaymentStatus(this.transaction, requestId, ticketId, 'paid');
-    this.dependencies.inFlight.release(ticketId);
     if (!marked.ok) {
       // Another payment landed first; the refusal rolls this unit of work back, so the tick row never commits.
+      this.dependencies.inFlight.release(ticketId);
       return fail('nothing to pay');
     }
+    // The claim is kept until a later call finds the committed row (whyRecordedAttemptsBlock): two ticks of one ticket
+    // in two units of work cannot both pass, because the second cannot see the first's row before it commits.
     this.publishPaid(tick);
     return succeed(toRecord(tick));
   }
