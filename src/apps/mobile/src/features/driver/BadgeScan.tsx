@@ -1,67 +1,67 @@
-import type { AttendantBadge, DriverClient } from '@5osh-hatgebak/shared-client/driver/driver-client';
-import { driverError } from '@5osh-hatgebak/shared-client/driver/driver-client';
 import { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
-import { Button, styles } from '../../controls';
-import type { Language } from '../../registry';
-import { CameraCapture } from './CameraCapture';
+import { View } from 'react-native';
+import { driverError, type AttendantBadge } from '@5osh-hatgebak/shared-client/driver/driver-client';
+import type { ScreenProps } from '../../registry';
+import { Badge, Button, CameraSheet, Empty, Field, labeller, Notice, Page, Panel, Row, List, space, Text, useRun } from '../../ui';
+import { driverClient } from './driver-session';
 
 /**
  * The attendant's badge (FR2.7): scan the QR code on the badge, or paste its text, and the server says whether the
  * licence is live, where the attendant is posted and their name. The badge itself names nobody; everything shown is
  * the server's answer at the moment of the scan.
  */
-export function BadgeScan({ client, language }: { client: Pick<DriverClient, 'badge'>; language: Language }) {
-  const label = (english: string, arabic: string) => (language === 'ar' ? arabic : english);
+export function BadgeScan({ token, language }: ScreenProps) {
+  const client = driverClient(token);
+  const label = labeller(language);
+  const { busy, notice, run } = useRun(driverError);
   const [code, setCode] = useState('');
   const [badge, setBadge] = useState<AttendantBadge>();
-  const [notice, setNotice] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [camera, setCamera] = useState(false);
+  const [typing, setTyping] = useState(false);
 
-  async function check(text: string) {
-    setBusy(true);
-    setNotice('');
+  if (!client) return <Page><Empty icon="lan-disconnect" title="Server address required." /></Page>;
+  const check = (text: string) => run(async () => {
     setBadge(undefined);
-    try {
-      setBadge(await client.badge(text.trim()));
-    } catch (error) {
-      setNotice(driverError(error));
-    } finally {
-      setBusy(false);
-    }
-  }
+    setBadge(await client.badge(text.trim()));
+  });
 
-  const state = (badge: AttendantBadge): string => {
-    switch (badge.licenceState) {
-      case 'valid':
-        return label('Licensed attendant', 'سايس مرخّص');
-      case 'suspended':
-        return label('Licence SUSPENDED', 'الرخصة موقوفة');
-      case 'revoked':
-        return label('Licence REVOKED', 'الرخصة ملغاة');
-      case null:
-        return label('NO licence on record', 'لا توجد رخصة مسجلة');
-    }
-  };
+  const verdict = badge && {
+    valid: { tone: 'success' as const, icon: 'shield-check-outline' as const, text: label('Licensed attendant', 'سايس مرخّص') },
+    suspended: { tone: 'danger' as const, icon: 'shield-alert-outline' as const, text: label('Licence suspended', 'الرخصة موقوفة') },
+    revoked: { tone: 'danger' as const, icon: 'shield-alert-outline' as const, text: label('Licence revoked', 'الرخصة ملغاة') },
+    none: { tone: 'danger' as const, icon: 'shield-alert-outline' as const, text: label('No licence on record', 'لا توجد رخصة مسجلة') },
+  }[badge.licenceState ?? 'none'];
 
   return (
-    <>
-      <Text accessibilityRole="header" style={styles.heading}>{label('Check a badge', 'تحقق من شارة')}</Text>
-      <Text>{label('Scan the code on the attendant\'s badge before you hand over anything.', 'امسح الرمز على شارة السايس قبل أن تدفع أي شيء.')}</Text>
-      <CameraCapture capture={{ kind: 'code', onCode: (text) => { setCode(text); void check(text); } }} language={language} disabled={busy} />
-      <View>
-        <Text>{label('Badge code', 'رمز الشارة')}</Text>
-        <TextInput accessibilityLabel={label('Badge code', 'رمز الشارة')} style={styles.input} autoCorrect={false} value={code} onChangeText={setCode} editable={!busy} />
-      </View>
-      <Button label={label('Check', 'تحقق')} disabled={busy || !code.trim()} onPress={() => void check(code)} />
-      {notice !== '' && <Text accessibilityLiveRegion="polite">{notice}</Text>}
-      {badge && (
-        <View style={{ gap: 4 }}>
-          <Text style={{ fontWeight: '600' }}>{state(badge)}</Text>
-          <Text>{label('Name', 'الاسم')}: {badge.displayName ?? label('not on record', 'غير مسجل')}</Text>
-          <Text>{label('Posted at', 'مكان العمل')}: {badge.siteId ?? label('nowhere', 'لا مكان')}{badge.zoneId === null ? '' : ` · ${badge.zoneId}`}</Text>
+    <Page>
+      <Panel>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+          <Badge icon="card-account-details-outline" tone="accent" size={48} />
+          <Text tone="muted" style={{ flex: 1 }}>{label('Scan the code on the attendant\'s badge before you hand over anything.', 'امسح الرمز على شارة السايس قبل أن تدفع أي شيء.')}</Text>
         </View>
+        <Button icon="qrcode-scan" disabled={busy} label={label('Scan the badge', 'امسح الشارة')} onPress={() => setCamera(true)} />
+        {!typing && <Button kind="quiet" label={label('Type the badge code instead', 'اكتب رمز الشارة بدلًا من ذلك')} onPress={() => setTyping(true)} />}
+        {typing && (
+          <>
+            <Field label={label('Badge code', 'رمز الشارة')} value={code} onChangeText={setCode} editable={!busy} />
+            <Button kind="secondary" busy={busy} disabled={!code.trim()} label={label('Check', 'تحقق')} onPress={() => void check(code)} />
+          </>
+        )}
+      </Panel>
+      <Notice notice={notice} />
+      {badge && verdict && (
+        <Panel tone={verdict.tone}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+            <Badge icon={verdict.icon} tone={verdict.tone} size={52} />
+            <Text variant="title" tone={verdict.tone} style={{ flex: 1 }}>{verdict.text}</Text>
+          </View>
+          <List>
+            <Row title={badge.displayName ?? label('Not on record', 'غير مسجل')} subtitle={label('Name', 'الاسم')} />
+            <Row title={badge.siteId ?? label('Nowhere', 'لا مكان')} subtitle={badge.zoneId === null ? label('Posted at', 'مكان العمل') : `${label('Posted at', 'مكان العمل')} · ${label('zone', 'النطاق')} ${badge.zoneId}`} />
+          </List>
+        </Panel>
       )}
-    </>
+      <CameraSheet visible={camera} title={label('Scan the badge', 'امسح الشارة')} capture={{ kind: 'code', onCode: text => { setCode(text); void check(text); } }} onClose={() => setCamera(false)} />
+    </Page>
   );
 }

@@ -1,61 +1,43 @@
-import { committeeError } from '@5osh-hatgebak/shared-client/committee/committee-client';
-import { useRef, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
-import { styles } from '../../controls';
-import type { Language } from '../../registry';
-
-/**
- * What the three committee screens share: one action at a time with a busy state, the server's word on a failure, and
- * a labelled text field. No rule lives here (Rule A): a refusal is shown as the server said it.
- */
-export function useActions() {
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
-  const working = useRef(false);
-
-  async function run(action: () => Promise<string | void>) {
-    if (working.current) return;
-    working.current = true;
-    setBusy(true);
-    setNotice('');
-    try {
-      const done = await action();
-      if (typeof done === 'string') setNotice(done);
-    } catch (error) {
-      setNotice(committeeError(error));
-    } finally {
-      working.current = false;
-      setBusy(false);
-    }
-  }
-
-  return { busy, notice, setNotice, run };
-}
-
-export function Field({ name, value, onChange, editable }: { name: string; value: string; onChange: (text: string) => void; editable: boolean }) {
-  return (
-    <View>
-      <Text>{name}</Text>
-      <TextInput accessibilityLabel={name} style={styles.input} autoCorrect={false} value={value} onChangeText={onChange} editable={editable} />
-    </View>
-  );
-}
-
-export function Notice({ text }: { text: string }) {
-  return text === '' ? null : <Text accessibilityLiveRegion="polite">{text}</Text>;
-}
-
-export function Section({ title }: { title: string }) {
-  return <Text style={{ fontSize: 20, fontWeight: '600', color: '#172f27', marginTop: 8 }}>{title}</Text>;
-}
-
-/** The label in the screen's language. */
-export function labeller(language: Language) {
-  return (english: string, arabic: string) => (language === 'ar' ? arabic : english);
-}
+import { useEffect, useMemo, useState } from 'react';
+import { fetchHandle } from '@5osh-hatgebak/shared-client/fetch-handle';
+import { createSitesClient, type CommitteeZone } from '@5osh-hatgebak/shared-client/committee/sites-client';
+import { serverAddress } from '../../server-address';
+import { Choices, Field, labeller, Text, useLanguage } from '../../ui';
 
 /** A whole number typed on the screen, or undefined; the server decides whether it is acceptable. */
 export function wholeNumber(text: string): number | undefined {
   const trimmed = text.trim();
   return /^-?\d+$/.test(trimmed) ? Number(trimmed) : undefined;
+}
+
+/** The zones and sites this committee member may see, read once for pickers; a failure leaves the typed field. */
+export function useCommitteeZones(token: string) {
+  const address = serverAddress();
+  const client = useMemo(() => (address ? createSitesClient(fetchHandle(address), token) : undefined), [address, token]);
+  const [zones, setZones] = useState<readonly CommitteeZone[]>();
+  useEffect(() => {
+    let active = true;
+    // A failed read leaves no choices; the typed field below still works and the screen's own action shows the server's word.
+    client?.zones().then(found => { if (active) setZones(found); }, () => { if (active) setZones([]); });
+    return () => { active = false; };
+  }, [client]);
+  return zones;
+}
+
+/** A site chosen from the member's sites by its street name, or typed as a reference. */
+export function SitePicker({ zones, value, onChange, editable }: { zones: readonly CommitteeZone[] | undefined; value: string; onChange: (siteId: string) => void; editable: boolean }) {
+  const label = labeller(useLanguage());
+  const sites = zones?.flatMap(zone => zone.sites) ?? [];
+  return (
+    <>
+      {sites.length > 0 && (
+        <>
+          <Text variant="label" tone="muted">{label('Site', 'الموقف')}</Text>
+          <Choices disabled={!editable} value={value} onChange={onChange} options={sites.map(site => ({ value: site.siteId, label: site.label }))} />
+        </>
+      )}
+      <Field label={label('Site reference', 'معرف الموقف')} value={value} onChangeText={onChange} editable={editable}
+        hint={sites.length > 0 ? label('Filled in when you tap a site above.', 'يُملأ عند اختيار موقف بالأعلى.') : undefined} />
+    </>
+  );
 }
