@@ -54,6 +54,30 @@ tested in process against the composed application (`committee-client.test.ts`, 
 3. Switch the phone to airplane mode and tap any button: the screen says "No connection. Nothing was sent; check the
    signal and try again." and keeps nothing on the device (ADR-09).
 
+## Test the committee's sites, prices and approvals, attendants and tickets
+
+The committee's **Committee** (sites), **Prices & approvals** and **Attendants & tickets** screens are Karim's slice of
+the team work plan (screens 9 to 11). Their data layers are `sites-client.ts`, `approvals-client.ts` and
+`attendants-client.ts` in `src/apps/shared-client/committee/`, each tested in process against the composed application;
+their writes keep one request id per input until the server answers (`kept-writes.ts`, Rule H). The screens share
+`src/apps/mobile/src/features/committee/screen-kit.tsx`. They show and collect only; the server decides (Rule A).
+
+1. **Committee:** **Show my sites** lists zones with their sites (a member's own district, the Chair everything). The
+   forms create a district (the Chair), a zone or a site (the outline typed as `latitude,longitude; …`, three corners
+   or more), change a site's spaces with a reason, and declare a closure or a free period in Cairo time
+   (`YYYY-MM-DD HH:MM`).
+2. **Prices & approvals:** a site's price history and the price in force now; **Send the request** for new prices
+   (whole pounds, with a reason; the Chair's own request is approved and in force at once); the requests by state,
+   where the Chair taps **Approve** (the price applies at that moment) or **Reject** with a reason, and a member sees
+   their own requests and the Chair's reasons.
+3. **Attendants & tickets:** **Show the attendants** (names are a logged read) with their site and licence state, and a
+   request to suspend, revoke or reinstate with a reason; the licences about to expire in a district; **Waive it** for an
+   unpaid or disputed ticket with a reason; the drivers' disputes, decided by **Waive** or **Uphold** with a reason; and,
+   for the Chair, the members who waived more than 7 tickets in a month, with every reason (ADR-29).
+
+Signing in to a server running on a laptop needs the one-time code, which a local server does not show yet (an open
+team question); until then the screens are checked by the client tests and `npm run typecheck`.
+
 ### Preview the driver screens in Expo Go
 
 Start Expo normally, choose **Driver**, tap **Send code**, then leave the code blank and tap **Sign in**. For a fully offline preview, start Expo without a server address. The development build shows the driver screens with empty lists and no authenticated session. The preview cannot read or write server data.
