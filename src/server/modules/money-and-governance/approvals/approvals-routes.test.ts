@@ -3,6 +3,7 @@ import { FixedClock } from '../../../shared/clock';
 import type { Role } from '../../../shared/identifiers';
 import { composeTestApplication } from '../../../test-support/compose-test-application';
 import { readRequest, TEST_TOKEN_SECRET, tokenFor, writeRequest } from '../../../test-support/test-helpers';
+import { createAccountsStores } from '../../identity-and-registry/accounts-and-access-control/index';
 import type { ApprovalRequest } from './index';
 import { seedCommitteeAndSite } from './sample-rows';
 
@@ -23,6 +24,20 @@ async function setUp() {
   const inbox = (role: Role, state: string) => application.handle(readRequest('/approval-requests', tokenFor(role), { state }));
   const auditRows = () => application.audit.readByScope({ personId: 'chair-1', role: 'chair' });
   return { application, file, decide, inbox, auditRows };
+}
+
+const ATTENDANT = 'attendant-7';
+
+/** An active attendant assigned to site-1 by the Chair, licensed through Lino's licences; answers the licence id. */
+async function licensedAttendantAtSiteOne(application: Awaited<ReturnType<typeof setUp>>['application']): Promise<string> {
+  const { licensing } = application.moduleDependencies;
+  await createAccountsStores().people.add(application.database, { personId: ATTENDANT, role: 'attendant', status: 'active', erased: false });
+  const assigned = await licensing.assignments.assignAttendantToSite('chair-1', ATTENDANT, 'site-1', 'morning');
+  const issued = await licensing.licences.issueLicence('chair-1', ATTENDANT);
+  if (!assigned.ok || !issued.ok) {
+    throw new Error(`could not set up the licensed attendant: ${assigned.ok ? '' : assigned.error} ${issued.ok ? '' : issued.error}`);
+  }
+  return issued.value;
 }
 
 function requestIn(response: { body: unknown }): ApprovalRequest {
@@ -136,15 +151,44 @@ describe('approval routes through the entry point', () => {
     expect((await world.application.moduleDependencies.prices.versionValidAt('site-1', NOW))).toMatchObject({ version: { firstHourFee: 10 } });
   });
 
-  it('until licences are connected, a licence change is never approved, and nothing is written', async () => {
+  it('licences: suspend, then revoke, then reinstate with a new licence; the attendant is blocked and let back in', async () => {
     const world = await setUp();
+    const { licensing, accounts } = world.application.moduleDependencies;
+    const licenceId = await licensedAttendantAtSiteOne(world.application);
+    const approve = async (requestId: string, body: Record<string, unknown>) => {
+      const filed = requestIn(await world.file('member', `${requestId}-file`, body));
+      const approved = await world.decide('approval', `${requestId}-approve`, { approvalRequestId: filed.approvalRequestId });
+      expect(approved.status).toBe(200);
+    };
 
-    const refused = await world.file('chair', 'request-route-0022', { kind: 'licence suspension', reason: 'Absent three days', licenceId: 'licence-1' });
+    await approve('request-route-0022', { kind: 'licence suspension', reason: 'Absent three days', licenceId });
+    expect(await licensing.licences.statusOf(ATTENDANT)).toBe('suspended');
+    expect(await accounts.authorization.liveStatus(ATTENDANT)).toBe('suspended');
+
+    await approve('request-route-0023', { kind: 'licence revocation', reason: 'Absent a month', licenceId });
+    expect(await licensing.licences.statusOf(ATTENDANT)).toBe('revoked');
+
+    await approve('request-route-0024', { kind: 'licence reinstatement', reason: 'Back after training', licenceId });
+    const newLicenceId = await licensing.licences.licenceOf(ATTENDANT);
+    expect(newLicenceId).not.toBe(licenceId);
+    expect(await licensing.licences.statusOf(ATTENDANT)).toBe('valid');
+    expect((await licensing.licences.history(licenceId)).at(-1)?.to).toBe('revoked');
+    expect(await accounts.authorization.liveStatus(ATTENDANT)).toBe('active');
+  });
+
+  it('a licence move the licence rules refuse refuses the approval: 409, and the request stays pending', async () => {
+    const world = await setUp();
+    const licenceId = await licensedAttendantAtSiteOne(world.application);
+    await world.file('chair', 'request-route-0025', { kind: 'licence revocation', reason: 'Absent a month', licenceId });
+    const suspension = requestIn(await world.file('member', 'request-route-0026', { kind: 'licence suspension', reason: 'Absent three days', licenceId }));
+
+    const refused = await world.decide('approval', 'request-route-0027', { approvalRequestId: suspension.approvalRequestId });
 
     expect(refused.status).toBe(409);
-    expect((refused.body as { error: string }).error).toBe('licence changes are not connected yet');
-    expect(((await world.inbox('chair', 'approved')).body as { approvalRequests: ApprovalRequest[] }).approvalRequests).toEqual([]);
-    expect(await world.auditRows()).toEqual([]);
+    expect((refused.body as { error: string }).error).toBe('not a permitted licence change');
+    const pending = (await world.inbox('chair', 'pending')).body as { approvalRequests: ApprovalRequest[] };
+    expect(pending.approvalRequests.map((each) => each.approvalRequestId)).toEqual([suspension.approvalRequestId]);
+    expect(await world.application.moduleDependencies.licensing.licences.statusOf(ATTENDANT)).toBe('revoked');
   });
 
   it('a member sees only the requests they filed; the Chair sees them all', async () => {

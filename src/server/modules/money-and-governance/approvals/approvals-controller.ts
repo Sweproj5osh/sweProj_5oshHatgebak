@@ -31,7 +31,8 @@ const STATUS_BY_REFUSAL: Readonly<Record<ApprovalRefusal, number>> = {
   'only the Chair approves': 403,
   'already decided': 409,
   'could not apply the change': 409,
-  'licence changes are not connected yet': 409,
+  'unknown licence': 404,
+  'not a permitted licence change': 409,
 };
 
 const STATES: readonly ApprovalState[] = ['pending', 'approved', 'rejected'];
@@ -159,11 +160,11 @@ function requestedChangeFrom(body: Readonly<Record<string, unknown>>): Result<Re
     }
     return succeed({ kind, change: { siteId, firstHourFee, eachLaterHourFee, dailyCap } });
   }
-  if (kind === 'licence suspension' || kind === 'licence revocation') {
+  if (kind === 'licence suspension' || kind === 'licence revocation' || kind === 'licence reinstatement') {
     const licenceId = body['licenceId'];
     return typeof licenceId === 'string' ? succeed({ kind, change: { licenceId } }) : fail(`a ${kind} needs licenceId`);
   }
-  return fail('kind must be price change, licence suspension or licence revocation');
+  return fail('kind must be price change, licence suspension, licence revocation or licence reinstatement');
 }
 
 /** The audit detail with the district the change happens in, when known, so the district's members read the entry. */

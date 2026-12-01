@@ -81,7 +81,7 @@ check, as an unknown path does.
 | cashCustody.siteDeposits (read, staff-scoped; query `siteId` required) | `GET /deposits` | new | `…/deposits-controller.ts` | — |
 | cashCustody.confirmDeposit (write; the inspector of the site's zone, ADR-12) | `POST /deposits/:depositId/confirmation` | `POST /example/deposit-confirmations` (the foundation's example) | `…/deposits-controller.ts` | — |
 | cashCustody.rejectDeposit (write; the same inspector, reason mandatory) | `POST /deposits/:depositId/rejection` | new | `…/deposits-controller.ts` | — |
-| approvals.fileRequest (write; a member for a site in their district, reason mandatory; body `kind` with `siteId` and the three prices, or `licenceId`; the Chair's request is approved at once) | `POST /approval-requests` | new | `money-and-governance/approvals/approvals-controller.ts` | — |
+| approvals.fileRequest (write; a member for a site in their district, reason mandatory; body `kind` (price change, licence suspension, licence revocation or licence reinstatement) with `siteId` and the three prices, or `licenceId` (for a reinstatement, the revoked licence); the Chair's request is approved at once) | `POST /approval-requests` | new | `money-and-governance/approvals/approvals-controller.ts` | — |
 | approvals.requests (read, own; query `state` required: pending, approved or rejected; the Chair sees all, a member their own) | `GET /approval-requests` | new | `…/approvals-controller.ts` | — |
 | approvals.approve (write; the Chair, never on their own request) | `POST /approval-requests/:approvalRequestId/approval` | new | `…/approvals-controller.ts` | — |
 | approvals.reject (write; the Chair, reason mandatory) | `POST /approval-requests/:approvalRequestId/rejection` | new | `…/approvals-controller.ts` | — |

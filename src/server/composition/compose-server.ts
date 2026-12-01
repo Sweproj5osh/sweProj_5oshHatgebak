@@ -15,7 +15,7 @@ import {
 } from '../modules/identity-and-registry/accounts-and-access-control/index';
 import { createHashChainedAuditTrail, operations as auditLogOperations, type AuditTrail } from '../modules/foundation/audit-log/index';
 import { operations as exportsOperations } from '../modules/foundation/exports/index';
-import { createApprovals, operations as approvalsOperations, priceChangeOf, type Approvals, type ApprovalsDependencies } from '../modules/money-and-governance/approvals/index';
+import { createApprovals, LICENCE_APPROVAL_VERIFIER, operations as approvalsOperations, priceChangeOf, type Approvals, type ApprovalsDependencies } from '../modules/money-and-governance/approvals/index';
 import { createCashCustody, operations as cashCustodyOperations, type CashCustody } from '../modules/money-and-governance/cash-custody/index';
 import {
   createFakePaymentGateway,
@@ -36,7 +36,6 @@ import {
   createLicensingAssignmentAttendance,
   createLicensingStores,
   operations as licensingOperations,
-  type ApprovalVerifier,
   type LicensingAssignmentAttendance,
 } from '../modules/identity-and-registry/licensing-assignment-attendance/index';
 import {
@@ -387,6 +386,7 @@ function moduleDependenciesFor(
     authorization: area2.accounts.authorization,
     siteOfLicence: siteOfLicenceFrom(area2.licensing),
     places: area2.siteRegistry,
+    licences: area2.licensing.licences,
     clock: foundation.clock,
   });
   return {
@@ -462,7 +462,7 @@ function composeArea2({ database, clock, tokens, carPresence, signInCodeSecret, 
     authorization: accounts.authorization,
     accessFacts: accounts.accessFacts,
     registry: siteRegistry,
-    approvals: APPROVALS_NOT_COMPOSED_YET,
+    approvals: LICENCE_APPROVAL_VERIFIER,
     clock,
   });
   return { accounts, siteRegistry, licensing, signInCodes, signInCodeSecret, siteCodeSecret };
@@ -543,8 +543,3 @@ function siteOfLicenceFrom(licensing: LicensingAssignmentAttendance): ApprovalsD
     return licence === undefined ? undefined : licensing.assignments.siteOf(licence.attendantId);
   };
 }
-
-/** Transitional: until Amina's ApprovalDesk is composed, no licence change is approved, so none is applied (P24). */
-const APPROVALS_NOT_COMPOSED_YET: ApprovalVerifier = {
-  isApproved: async () => false,
-};

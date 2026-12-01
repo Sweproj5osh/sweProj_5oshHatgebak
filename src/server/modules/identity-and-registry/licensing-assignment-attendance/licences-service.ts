@@ -84,7 +84,7 @@ export class LicencesService implements LicenceStatus {
     if (!isPermittedMove(from, to)) {
       return fail('not a permitted change');
     }
-    if (!(await this.dependencies.approvals.isApproved(approvalRequestId, { licenceId, to }))) {
+    if (!(await this.dependencies.approvals.isApproved(transaction, approvalRequestId, { licenceId, to }))) {
       return fail('needs an approved request');
     }
     await this.dependencies.licences.appendChange(transaction, { licenceId, from, to, approvalRequestId, changedAt: this.now() });
@@ -93,6 +93,38 @@ export class LicencesService implements LicenceStatus {
     const event: LicenceStateChangedEvent = { licenceId, attendantId: licence.attendantId, from, to, approvalRequestId, closedAttendanceId: closedAttendanceId ?? null };
     unitOfWork.events.publish({ topic: LICENCE_STATE_CHANGED_TOPIC, payload: event });
     return succeed(undefined);
+  }
+
+  /**
+   * Task C19: the revoked licence stays revoked forever; its attendant gets a new licence, issued valid with the approved
+   * request beside it, mirrored into access control so the attendant may sign in again, all in the approving unit of work.
+   */
+  async reinstate(
+    unitOfWork: ApprovalUnitOfWork,
+    revokedLicenceId: LicenceId,
+    approvalRequestId: ApprovalRequestId,
+    issuedBy: PersonId,
+  ): Promise<Result<LicenceId, LicenceRefusal>> {
+    const { transaction } = unitOfWork;
+    const revoked = await this.dependencies.licences.find(transaction, revokedLicenceId);
+    if (revoked === undefined) {
+      return fail('unknown licence');
+    }
+    if ((await this.currentState(transaction, revokedLicenceId)) !== 'revoked') {
+      return fail('not a permitted change');
+    }
+    if ((await this.dependencies.licences.ofAttendant(transaction, revoked.attendantId))?.licenceId !== revokedLicenceId) {
+      return fail('already licensed');
+    }
+    if (!(await this.dependencies.approvals.isApproved(transaction, approvalRequestId, { licenceId: revokedLicenceId, to: 'valid' }))) {
+      return fail('needs an approved request');
+    }
+    const licenceId = `licence-${randomUUID()}`;
+    const now = this.now();
+    await this.dependencies.licences.add(transaction, { licenceId, attendantId: revoked.attendantId, issuedBy, issuedAt: now });
+    await this.dependencies.licences.appendChange(transaction, { licenceId, from: null, to: 'valid', approvalRequestId, changedAt: now });
+    await this.dependencies.accessFacts.recordLicenceState(transaction, revoked.attendantId, 'valid');
+    return succeed(licenceId);
   }
 
   /** Empty for a licence that does not exist: no history is a valid answer (P23 #10). */
