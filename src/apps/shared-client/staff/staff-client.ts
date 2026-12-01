@@ -134,7 +134,11 @@ export function createStaffClient(handle: EntryPointHandle, token: string, creat
       const answer = await write('walk-in car', STAFF_WALK_IN_CARS_PATH, { plate });
       return { carRef: requiredString(answer, 'carRef'), driverRef: requiredString(answer, 'driverRef') };
     },
-    openAssistedTicket: async (opening: AssistedOpening) => readTicket(requiredRecord(await write('open assisted', STAFF_ASSISTED_TICKETS_PATH, { ...opening }), 'ticket')),
+    /** The ticket, and what the car owes on tickets unpaid past the block time (ADR-30), so the attendant collects it now. */
+    openAssistedTicket: async (opening: AssistedOpening) => {
+      const answer = await write('open assisted', STAFF_ASSISTED_TICKETS_PATH, { ...opening });
+      return { ...readTicket(requiredRecord(answer, 'ticket')), owedByCar: optionalNumber(answer, 'owedByCar') ?? 0 };
+    },
     closeAssistedTicket: async (closing: AssistedClosing) => readTicket(requiredRecord(await write('close assisted', STAFF_ASSISTED_CLOSURE_PATH, { ...closing }), 'ticket')),
     recordDeposit: async (amount: number) => readDeposit(requiredRecord(await write('record deposit', STAFF_DEPOSITS_PATH, { amount }), 'deposit')),
     ownDeposits: async () => requiredList(await server.read(STAFF_OWN_DEPOSITS_PATH, {}), 'deposits').map((value) => readDeposit(asRecord(value))),

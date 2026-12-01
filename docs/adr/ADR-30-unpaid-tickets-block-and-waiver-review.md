@@ -43,11 +43,18 @@ Chair's approval. Nothing watches a member who waives often.
 - Easier: unpaid parking has a consequence; the committee sees members who waive a lot.
 - Harder: opening a ticket asks one more question (is this car or driver blocked?); the attendant's screen shows the
   owed amount; a new approvable setting (the hours) joins prices.
-- Built already, at the owner's request (Karim): decision 5, disputes (`money-and-governance/disputes`, migration 0010,
-  and the disputed → unpaid path in ticketing); decision 4, the waiver review (`GET /committee/waiver-reviews`, each
-  waiver kept in the `waivers` schema, migration 0009). If the team rejects this record, that read and its records go.
-- To build after acceptance: the block check in ticketing (Karim), the warning on the assisted ticket screen, and the
-  hours setting through approvals (Karim).
+- Built in the same pull request as this record, at the owner's request (Karim), so the team reviews the decision and
+  its code together; if the team rejects the record, the code goes with it:
+  - decisions 1 and 2, the block: `ticketing/unpaid-block.ts` (`createUnpaidBlock`, `DEFAULT_UNPAID_BLOCK_HOURS` = 48).
+    A driver's open is refused with "unpaid parking to pay first"; the assisted ticket answers `owedByCar`, which the
+    attendant's screen shows. A ticket with no fee (a resident's, an open team question) never blocks, so residents
+    are not blocked by their own free tickets. The hours are an approval kind, `unpaid block hours`, system-wide, so
+    only the Chair files it and it applies at once; ticketing keeps the number in its own settings table, so a scan
+    never asks the approvals module (Rule D);
+  - decision 5, disputes (`money-and-governance/disputes`, migration 0010; the disputed → unpaid path keeps the
+    decision's moment as the ticket's `unpaidSince`);
+  - decision 4, the waiver review (`GET /committee/waiver-reviews`, each waiver kept in the `waivers` schema,
+    migration 0009).
 
 ## Related
 ADR-01 (qualities: integrity, accountability), ADR-12 (no photo on deposits), ADR-24 (the team decides),

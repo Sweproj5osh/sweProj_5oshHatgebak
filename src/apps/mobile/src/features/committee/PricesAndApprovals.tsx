@@ -39,6 +39,8 @@ function PricesScreen({ client, language }: { client: ApprovalsClient; language:
   const [state, setState] = useState<ApprovalState>('pending');
   const [requests, setRequests] = useState<readonly ApprovalLine[]>();
   const [rejectionReasons, setRejectionReasons] = useState<Readonly<Record<string, string>>>({});
+  const [blockHours, setBlockHours] = useState('');
+  const [blockReason, setBlockReason] = useState('');
 
   const field = (name: string, value: string, change: (text: string) => void) => <Field name={name} value={value} onChange={change} editable={!busy} />;
   const action = (name: string, work: () => Promise<string | void>) => <Button label={name} disabled={busy} onPress={() => void run(work)} />;
@@ -50,10 +52,11 @@ function PricesScreen({ client, language }: { client: ApprovalsClient; language:
     setState(shown);
     setRequests(await client.requests(shown));
   };
-  const describe = (request: ApprovalLine) =>
-    request.kind === 'price change'
-      ? `${label('Price change', 'تغيير السعر')} · ${request.change.siteId} · ${prices(request.change)}`
-      : `${request.kind} · ${label('licence', 'الرخصة')} ${request.change.licenceId}`;
+  const describe = (request: ApprovalLine) => {
+    if (request.kind === 'price change') return `${label('Price change', 'تغيير السعر')} · ${request.change.siteId} · ${prices(request.change)}`;
+    if (request.kind === 'unpaid block hours') return `${label('Unpaid tickets block after', 'حظر التذاكر غير المدفوعة بعد')} ${request.change.hours} ${label('hours', 'ساعة')}`;
+    return `${request.kind} · ${label('licence', 'الرخصة')} ${request.change.licenceId}`;
+  };
 
   return (
     <>
@@ -89,6 +92,20 @@ function PricesScreen({ client, language }: { client: ApprovalsClient; language:
         return sent.state === 'approved'
           ? label('Approved and in force now (the Chair acted directly).', 'تمت الموافقة والسعر سارٍ الآن (قرار مباشر من الرئيس).')
           : label('Sent. It waits for the Chair.', 'أُرسل الطلب وينتظر الرئيس.');
+      })}
+
+      <Section title={label('Unpaid tickets block time (the Chair)', 'مدة حظر التذاكر غير المدفوعة (الرئيس)')} />
+      <Text>{label('A ticket unpaid this many hours after it closes blocks the driver and the car. The base case is 48.', 'التذكرة غير المدفوعة بعد هذه الساعات من إغلاقها تحظر السائق والسيارة. القيمة الأساسية 48.')}</Text>
+      {field(label('Hours', 'الساعات'), blockHours, setBlockHours)}
+      {field(label('Reason', 'السبب'), blockReason, setBlockReason)}
+      {action(label('Set the hours', 'اضبط الساعات'), async () => {
+        const hours = wholeNumber(blockHours);
+        if (hours === undefined) {
+          return label('Type the hours as a whole number.', 'اكتب الساعات كرقم صحيح.');
+        }
+        await client.requestBlockHours(hours, blockReason);
+        setBlockReason('');
+        return label(`From now, unpaid tickets block after ${hours} hours.`, `من الآن، تُحظر التذاكر غير المدفوعة بعد ${hours} ساعة.`);
       })}
 
       <Section title={label('Requests', 'الطلبات')} />

@@ -86,6 +86,9 @@ describe('the retention job (task Z13)', () => {
     const thirteenMonthsOld = await openTicket(application, 'car-13');
     clock.advanceByMilliseconds(HOUR);
     await closeTicket(application, thirteenMonthsOld);
+    // Paid, so driver-1 may park again two months later (the unpaid-ticket block, ADR-30); retention ignores payment.
+    const paid = await application.moduleDependencies.tickets.changePaymentStatus(application.database, { requestKey: 'retention-test-paid', ticketId: thirteenMonthsOld.ticketId, to: 'paid' });
+    if (!paid.ok) throw new Error(`could not mark the first ticket paid: ${paid.error}`);
     clock.advanceByMilliseconds(2 * 30 * DAY);
     const elevenMonthsOld = await openTicket(application, 'car-11');
     clock.advanceByMilliseconds(HOUR);

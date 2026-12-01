@@ -96,6 +96,11 @@ export class ApprovalDeskService implements ApprovalDesk {
   }
 
   private async applyChange(approved: ApprovalRequest): Promise<Result<void, ApplyRefusal>> {
+    if (approved.kind === 'unpaid block hours') {
+      // Ticketing keeps the hours in its own table, so a scan never waits on this module (Rule D, ADR-30).
+      await this.dependencies.unpaidBlock.setHours(this.tables, approved.change.hours, approved.approvalRequestId, approved.decidedAt ?? this.dependencies.clock.now().toISOString());
+      return succeed(undefined);
+    }
     if (approved.kind !== 'price change') {
       return this.applyLicenceChange(approved, approved.change.licenceId);
     }
@@ -178,6 +183,10 @@ export class ApprovalDeskService implements ApprovalDesk {
     if (requested.kind === 'price change') {
       return { siteId: requested.change.siteId };
     }
+    if (requested.kind === 'unpaid block hours') {
+      // System-wide: only the Chair acts system-wide, so a member's request is refused and the Chair's is direct.
+      return {};
+    }
     const siteId = await this.dependencies.siteOfLicence(requested.change.licenceId);
     return siteId === undefined ? {} : { siteId };
   }
@@ -210,7 +219,10 @@ function asksForTheSameChange(stored: RequestedChange, requested: RequestedChang
       stored.change.dailyCap === requested.change.dailyCap
     );
   }
-  if (stored.kind === 'price change' || requested.kind === 'price change') {
+  if (stored.kind === 'unpaid block hours' && requested.kind === 'unpaid block hours') {
+    return stored.change.hours === requested.change.hours;
+  }
+  if (stored.kind === 'price change' || requested.kind === 'price change' || stored.kind === 'unpaid block hours' || requested.kind === 'unpaid block hours') {
     return false;
   }
   return stored.kind === requested.kind && stored.change.licenceId === requested.change.licenceId;
@@ -227,6 +239,9 @@ function problemWith(requested: RequestedChange, reason: string): ApprovalRefusa
     if (![firstHourFee, eachLaterHourFee, dailyCap].every((amount) => Number.isInteger(amount) && amount >= 0)) {
       return 'prices must be whole pounds, zero or more';
     }
+  }
+  if (requested.kind === 'unpaid block hours' && !(Number.isInteger(requested.change.hours) && requested.change.hours > 0)) {
+    return 'hours must be a whole number above zero';
   }
   return undefined;
 }

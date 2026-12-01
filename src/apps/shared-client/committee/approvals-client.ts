@@ -39,7 +39,7 @@ export type ApprovalState = (typeof APPROVAL_STATES)[number];
 export const LICENCE_REQUEST_KINDS = ['licence suspension', 'licence revocation', 'licence reinstatement'] as const;
 export type LicenceRequestKind = (typeof LICENCE_REQUEST_KINDS)[number];
 
-const REQUEST_KINDS = ['price change', ...LICENCE_REQUEST_KINDS] as const;
+const REQUEST_KINDS = ['price change', ...LICENCE_REQUEST_KINDS, 'unpaid block hours'] as const;
 
 /** One request as the screen lists it: what it asks for (the fields its kind carries), who, why, and where it stands. */
 export interface ApprovalLine {
@@ -55,6 +55,8 @@ export interface ApprovalLine {
     readonly eachLaterHourFee?: number;
     readonly dailyCap?: number;
     readonly licenceId?: string;
+    /** The block time asked for, in hours (ADR-30). */
+    readonly hours?: number;
   };
   readonly decidedBy?: string;
   readonly decisionReason?: string;
@@ -81,6 +83,10 @@ export function createApprovalsClient(handle: EntryPointHandle, token: string, c
     },
     requestLicenceChange(kind: LicenceRequestKind, licenceId: string, reason: string): Promise<ApprovalLine> {
       return request({ kind, licenceId, reason });
+    },
+    /** The Chair's change to the hours an unpaid ticket waits before it blocks (ADR-30); applied at once. */
+    requestBlockHours(hours: number, reason: string): Promise<ApprovalLine> {
+      return request({ kind: 'unpaid block hours', hours, reason });
     },
     /** The Chair sees every request in the state; a member sees the requests they filed. Oldest first. */
     async requests(state: ApprovalState): Promise<readonly ApprovalLine[]> {
@@ -115,6 +121,7 @@ function readApproval(request: ServerAnswer): ApprovalLine {
   const eachLaterHourFee = optionalNumber(change, 'eachLaterHourFee');
   const dailyCap = optionalNumber(change, 'dailyCap');
   const licenceId = optionalString(change, 'licenceId');
+  const hours = optionalNumber(change, 'hours');
   const decidedBy = optionalString(request, 'decidedBy');
   const decisionReason = optionalString(request, 'decisionReason');
   return {
@@ -130,6 +137,7 @@ function readApproval(request: ServerAnswer): ApprovalLine {
       ...(eachLaterHourFee === undefined ? {} : { eachLaterHourFee }),
       ...(dailyCap === undefined ? {} : { dailyCap }),
       ...(licenceId === undefined ? {} : { licenceId }),
+      ...(hours === undefined ? {} : { hours }),
     },
     ...(decidedBy === undefined ? {} : { decidedBy }),
     ...(decisionReason === undefined ? {} : { decisionReason }),

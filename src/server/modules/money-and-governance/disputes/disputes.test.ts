@@ -83,6 +83,7 @@ describe('disputes through the entry point', () => {
 
     expect((await world.decide('request-dispute-0004', { ticketId: 'ticket-1', decision: 'uphold', reason: 'The attendant saw the car all afternoon' })).status).toBe(200);
     expect(await world.paymentStatusOf('ticket-1')).toBe('unpaid');
+    expect((await world.application.moduleDependencies.tickets.findById(world.database, 'ticket-1'))?.unpaidSince).toBe(NOW.toISOString());
     expect(await world.database.read(WAIVERS_TABLE, 'ticket-1')).toBeUndefined();
 
     const again = await world.dispute('request-dispute-0005', { ticketId: 'ticket-1', reason: 'Please look again' });

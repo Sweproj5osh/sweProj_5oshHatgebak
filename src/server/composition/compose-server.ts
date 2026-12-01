@@ -52,6 +52,7 @@ import {
 } from '../modules/identity-and-registry/sites-and-areas/index';
 import {
   createTicketClosing,
+  createUnpaidBlock,
   operations as ticketingOperations,
   type CarOwnership,
   type FarAwayScanFlags,
@@ -410,6 +411,7 @@ function moduleDependenciesFor(
     siteOfLicence: siteOfLicenceFrom(area2.licensing),
     places: area2.siteRegistry,
     licences: area2.licensing.licences,
+    unpaidBlock: createUnpaidBlock({ store: tickets, clock: foundation.clock }),
     clock: foundation.clock,
   });
   return {

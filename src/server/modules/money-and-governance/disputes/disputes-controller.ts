@@ -111,11 +111,14 @@ export function decideDisputeOperation(dependencies: DisputesDependencies, seedD
       if (dispute.state !== 'open') {
         return { response: refuse(409, 'already decided') };
       }
-      const changed = await paymentStatus.changePaymentStatus(transaction, requestId, ticketId, decision === 'waive' ? 'waived' : 'unpaid');
+      const now = dependencies.clock.now().toISOString();
+      // An upheld dispute makes the ticket unpaid again from now: the unpaid-ticket block counts from this decision (ADR-30).
+      const changed = decision === 'waive'
+        ? await paymentStatus.changePaymentStatus(transaction, requestId, ticketId, 'waived')
+        : await paymentStatus.changePaymentStatus(transaction, requestId, ticketId, 'unpaid', now);
       if (!changed.ok) {
         return { response: refuse(409, changed.error) };
       }
-      const now = dependencies.clock.now().toISOString();
       const decided: DisputeRecord = {
         ...dispute,
         state: decision === 'waive' ? 'waived' : 'upheld',

@@ -70,6 +70,7 @@ function setUp() {
     siteOfLicence: async (licenceId) => (licenceId === 'licence-1' ? 'site-1' : undefined),
     places: { locateSite: async () => undefined },
     licences: licences.licences,
+    unpaidBlock: { setHours: async () => undefined },
     clock: new FixedClock(NOW),
   });
   const desk = approvals.deskBoundTo(database, events);

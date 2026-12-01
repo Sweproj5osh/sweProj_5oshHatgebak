@@ -31,7 +31,8 @@ async function setUp() {
   );
   const tickets = new TicketSeeder(application.database);
   await tickets.seed(closedTicket('ticket-paid', 10, { paymentStatus: 'paid' }));
-  await tickets.seed(closedTicket('ticket-unpaid', 10));
+  // Closed an hour before START, so driver-1 is not yet past the unpaid-ticket block time when parking again (ADR-30).
+  await tickets.seed(closedTicket('ticket-unpaid', 10, { openedAt: '2026-12-01T06:00:00.000Z', closedAt: '2026-12-01T08:00:00.000Z' }));
   await tickets.seed(closedTicket('ticket-of-driver-2', 10, { driverRef: 'driver-2', carRef: 'car-2', paymentStatus: 'paid' }));
   return { clock, application };
 }

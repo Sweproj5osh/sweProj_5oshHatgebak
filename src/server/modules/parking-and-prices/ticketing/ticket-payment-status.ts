@@ -15,8 +15,9 @@ export const ALLOWED_PAYMENT_CHANGES: Readonly<Record<PaymentStatus, readonly Pa
 
 export function createTicketPaymentStatusService(store: TicketStore): TicketPaymentStatus {
   return {
-    changePaymentStatus(unitOfWork, requestId, ticketId, to) {
-      return store.changePaymentStatus(unitOfWork, { requestKey: `payment:${requestId}:${ticketId}`, ticketId, to });
+    changePaymentStatus(unitOfWork, requestId, ticketId, to, unpaidSince) {
+      const requestKey = `payment:${requestId}:${ticketId}`;
+      return store.changePaymentStatus(unitOfWork, unpaidSince === undefined ? { requestKey, ticketId, to } : { requestKey, ticketId, to, unpaidSince });
     },
   };
 }

@@ -25,6 +25,7 @@ type SampleSeeder = (database: TableAccess) => Promise<void>;
 const STATUS_BY_REFUSAL: Readonly<Record<ApprovalRefusal, number>> = {
   'reason required': 400,
   'prices must be whole pounds, zero or more': 400,
+  'hours must be a whole number above zero': 400,
   'not allowed here': 403,
   'unknown request': 404,
   'cannot approve own request': 403,
@@ -58,6 +59,7 @@ export function fileRequestOperation(module: ApprovalsModule, seedCommitteeAndSi
         eachLaterHourFee: { optional: 'number' },
         dailyCap: { optional: 'number' },
         licenceId: { optional: 'string' },
+        hours: { optional: 'number' },
       },
     },
     examples: {
@@ -164,11 +166,18 @@ function requestedChangeFrom(body: Readonly<Record<string, unknown>>): Result<Re
     const licenceId = body['licenceId'];
     return typeof licenceId === 'string' ? succeed({ kind, change: { licenceId } }) : fail(`a ${kind} needs licenceId`);
   }
-  return fail('kind must be price change, licence suspension, licence revocation or licence reinstatement');
+  if (kind === 'unpaid block hours') {
+    const hours = body['hours'];
+    return typeof hours === 'number' ? succeed({ kind, change: { hours } }) : fail('an unpaid block hours request needs hours');
+  }
+  return fail('kind must be price change, licence suspension, licence revocation, licence reinstatement or unpaid block hours');
 }
 
 /** The audit detail with the district the change happens in, when known, so the district's members read the entry. */
 async function inDistrictOf(module: ApprovalsModule, request: ApprovalRequest, detail: AuditDetail): Promise<AuditDetail> {
+  if (request.kind === 'unpaid block hours') {
+    return detail; // system-wide: no district
+  }
   const siteId = request.kind === 'price change' ? request.change.siteId : await module.siteOfLicence(request.change.licenceId);
   const districtId: DistrictId | undefined = siteId === undefined ? undefined : (await module.places.locateSite(siteId))?.districtId;
   return districtId === undefined ? detail : { ...detail, districtId };

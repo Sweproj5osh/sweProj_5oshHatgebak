@@ -56,6 +56,7 @@ export type TicketScanRefusal =
   | 'wrong site'
   | 'attendant not clocked in at this site'
   | 'car not registered to this driver'
+  | 'unpaid parking to pay first'
   | 'no open ticket'
   | 'exit before entry'
   | 'no price known'
@@ -72,6 +73,7 @@ export const TICKET_SCAN_REFUSALS: readonly TicketScanRefusal[] = [
   'wrong site',
   'attendant not clocked in at this site',
   'car not registered to this driver',
+  'unpaid parking to pay first',
   'no open ticket',
   'exit before entry',
   'no price known',

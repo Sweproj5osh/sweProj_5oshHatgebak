@@ -14,6 +14,7 @@ import type { Authorization } from '../../identity-and-registry/accounts-and-acc
 import type { ApprovalVerifier, LicenceState, LicenceStatus } from '../../identity-and-registry/licensing-assignment-attendance/index';
 import type { SiteRegistry } from '../../identity-and-registry/sites-and-areas/index';
 import type { Money, PriceVersion } from '../../parking-and-prices/committee-prices/index';
+import type { UnpaidBlock } from '../../parking-and-prices/ticketing/index';
 import { ApprovalDeskService, ApprovalReadsService } from './approval-desk';
 import { approvalRequestsOperation, approveRequestOperation, fileRequestOperation, rejectRequestOperation } from './approvals-controller';
 import { seedCommitteeAndSite, seedPendingSampleRequest } from './sample-rows';
@@ -39,7 +40,13 @@ export type RequestedChange =
   | { readonly kind: 'price change'; readonly change: PriceChange }
   | { readonly kind: 'licence suspension'; readonly change: LicenceChange }
   | { readonly kind: 'licence revocation'; readonly change: LicenceChange }
-  | { readonly kind: 'licence reinstatement'; readonly change: LicenceChange };
+  | { readonly kind: 'licence reinstatement'; readonly change: LicenceChange }
+  | { readonly kind: 'unpaid block hours'; readonly change: BlockHoursChange };
+
+/** The hours a ticket may stay unpaid after it closes before it blocks the driver and the car (ADR-30); the Chair's. */
+export interface BlockHoursChange {
+  readonly hours: number;
+}
 
 export type ApprovableKind = RequestedChange['kind'];
 export type ApprovalState = 'pending' | 'approved' | 'rejected';
@@ -62,6 +69,7 @@ export type ApprovalRequest = RequestedChange & {
 export type ApprovalRefusal =
   | 'reason required'
   | 'prices must be whole pounds, zero or more'
+  | 'hours must be a whole number above zero'
   | 'not allowed here'
   | 'unknown request'
   | 'cannot approve own request'
@@ -110,6 +118,8 @@ export interface ApprovalsDependencies {
   readonly places: Pick<SiteRegistry, 'locateSite'>;
   /** Lino's licences: an approved licence change is applied through them, in the approving unit of work. */
   readonly licences: Pick<LicenceStatus, 'applyApprovedStateChange' | 'reinstate'>;
+  /** Ticketing's unpaid-ticket block: an approved "unpaid block hours" request sets its hours (ADR-30). */
+  readonly unpaidBlock: Pick<UnpaidBlock, 'setHours'>;
   readonly clock: Clock;
 }
 

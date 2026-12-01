@@ -60,6 +60,10 @@ export class TableTicketStore implements TicketStore {
     }).length;
   }
 
+  async listClosedUnpaid(tables: TableAccess): Promise<readonly Ticket[]> {
+    return (await tables.list<Ticket>(TICKETS_TABLE)).filter((ticket) => ticket.state === 'closed' && ticket.paymentStatus === 'unpaid');
+  }
+
   async listByDriver(tables: TableAccess, driverRef: PersonId): Promise<readonly Ticket[]> {
     const tickets = await tables.list<Ticket>(TICKETS_TABLE);
     return tickets
@@ -136,7 +140,7 @@ export class TableTicketStore implements TicketStore {
       if (!allowed.includes(request.to)) {
         return fail('status change not allowed');
       }
-      const changed: Ticket = { ...current, paymentStatus: request.to };
+      const changed: Ticket = request.unpaidSince === undefined ? { ...current, paymentStatus: request.to } : { ...current, paymentStatus: request.to, unpaidSince: request.unpaidSince };
       await tables.replace(TICKETS_TABLE, request.ticketId, changed);
       await rememberAnswer(tables, request.requestKey, request.ticketId);
       return succeed(changed);
