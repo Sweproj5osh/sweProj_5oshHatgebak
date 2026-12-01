@@ -1,7 +1,7 @@
 import type { DomainEvent } from '../../../shared/events/event';
 import { ALL_ROLES } from '../../../shared/identifiers';
 import { refuse, respond, type Operation, type WriteOperation, type AuditDetail, type ReadContext, type ReadOperation, type ReadOutcome } from '../../../shared/operation-contract';
-import type { OpenRefusal, TicketOpening, CloseRefusal, ScanLocation, Ticket, TicketClosing, TicketCounts, TicketReading } from './index';
+import type { OpenRefusal, TicketOpening, CloseRefusal, RefusedScans, ScanLocation, Ticket, TicketClosing, TicketCounts, TicketReading } from './index';
 import { SAMPLE_CAR, SAMPLE_ENTRY_CODE, SAMPLE_SITE, SAMPLE_EXIT_CODE, SAMPLE_TICKET, type SampleSeeder } from './sample-rows';
 import { TicketReadRefusal, type TicketReadReason } from './ticket-reading';
 import type { TicketStore } from './ticket-store';
@@ -20,9 +20,9 @@ export const STATUS_FOR_OPEN_REFUSAL: Readonly<Record<OpenRefusal, number>> = {
 /**
  * A driver scans the entry code. The entry point has already checked the token, the role, the request id and that
  * the body carries no time; the entry time is set here from the server clock. A refusal rolls the unit of work back,
- * so it leaves no audit entry; a success leaves exactly one, appended by the entry point.
+ * so it leaves no audit entry; a success leaves exactly one, appended by the entry point. A refusal is counted (SR9).
  */
-export function createOpenTicketOperation(opening: TicketOpening): Operation {
+export function createOpenTicketOperation(opening: TicketOpening, refusedScans?: RefusedScans): Operation {
   const operation: WriteOperation = {
     kind: 'write',
     name: 'ticketing.openTicket',
@@ -43,6 +43,7 @@ export function createOpenTicketOperation(opening: TicketOpening): Operation {
         ...scanLocationIn(body),
       });
       if (!opened.ok) {
+        await refusedScans?.count({ siteId: String(body['siteId']), scan: 'entry', refusal: opened.error });
         return { response: refuse(STATUS_FOR_OPEN_REFUSAL[opened.error], opened.error) };
       }
       return { response: respond(201, { ticket: opened.value }) };
@@ -90,9 +91,10 @@ export function feeAuditDetail(ticket: Ticket): AuditDetail {
 /**
  * A driver scans the exit code. Only the driver who holds the ticket may close it. The exit time is the server
  * clock's; a refusal rolls the unit of work back, so it leaves no audit entry and no event. A success leaves one audit
- * entry (appended by the entry point) and one "ticket closed" event, stored only when the unit of work commits.
+ * entry (appended by the entry point) and one "ticket closed" event, stored only when the unit of work commits. A
+ * refused exit scan of a known ticket is counted against its site (SR9).
  */
-export function createCloseTicketOperation(closing: TicketClosing, store: TicketStore, seedSampleTicket: SampleSeeder): Operation {
+export function createCloseTicketOperation(closing: TicketClosing, store: TicketStore, seedSampleTicket: SampleSeeder, refusedScans?: RefusedScans): Operation {
   const operation: WriteOperation = {
     kind: 'write',
     name: 'ticketing.closeTicket',
@@ -110,6 +112,9 @@ export function createCloseTicketOperation(closing: TicketClosing, store: Ticket
       }
       const closed = await closing.closeTicket(transaction, requestId, ticketId, String(body['exitCode']));
       if (!closed.ok) {
+        if (held !== undefined) {
+          await refusedScans?.count({ siteId: held.siteId, scan: 'exit', refusal: closed.error });
+        }
         return { response: refuse(STATUS_FOR_CLOSE_REFUSAL[closed.error], closed.error) };
       }
       const { value } = closed;

@@ -105,6 +105,21 @@ export interface FarAwayScanFlags {
   raise(tables: TableAccess, flag: FarAwayScanFlag): Promise<void>;
 }
 
+/** One driver scan the server refused: which code, at which site, and the refusal (SR9, ADR-32). */
+export interface RefusedScan {
+  readonly siteId: SiteId;
+  readonly scan: 'entry' | 'exit';
+  readonly refusal: OpenRefusal | CloseRefusal;
+}
+
+/**
+ * Port: where a refused scan is counted; the composition root fills it (the signals component keeps the count). A
+ * refusal rolls its unit of work back, so the count is written beside it, and counting never changes the scan's answer.
+ */
+export interface RefusedScans {
+  count(scan: RefusedScan): Promise<void>;
+}
+
 /**
  * The attendant as the entry point proves them (P26 Q4, P28 #32): the person in the token and the site their clock-in
  * bound the session to, read fresh on every request. Ticketing compares that site with the request's site and asks
@@ -303,6 +318,8 @@ export interface TicketingDependencies {
   readonly clock: Clock;
   /** Where a far-away scan is flagged (task B15). */
   readonly farAwayScans?: FarAwayScanFlags;
+  /** Where a refused driver scan is counted (SR9, ADR-32). */
+  readonly refusedScans?: RefusedScans;
   readonly fees: FeeCalculator;
   readonly plates: PlateLookup;
   readonly prices: PriceList;
@@ -312,7 +329,7 @@ export interface TicketingDependencies {
 
 /** The requests this module answers; the composition root calls this once and registers the result (P4). */
 export function operations(dependencies: TicketingDependencies): readonly Operation[] {
-  const { sites, clock, prices, fees, plates, carOwnership, tickets: store, farAwayScans } = dependencies;
+  const { sites, clock, prices, fees, plates, carOwnership, tickets: store, farAwayScans, refusedScans } = dependencies;
   const unpaidBlock = createUnpaidBlock({ store, clock });
   const opening = createTicketOpeningService(
     farAwayScans === undefined ? { sites, carOwnership, store, clock, unpaidBlock } : { sites, carOwnership, store, clock, farAwayScans, unpaidBlock },
@@ -321,8 +338,8 @@ export function operations(dependencies: TicketingDependencies): readonly Operat
   const reading = createTicketReadingService({ store, plates, fees });
   const counts = createTicketCountsService({ sites, store });
   return [
-    createOpenTicketOperation(opening),
-    createCloseTicketOperation(closing, store, openSampleTicket({ clock, prices }, false)),
+    createOpenTicketOperation(opening, refusedScans),
+    createCloseTicketOperation(closing, store, openSampleTicket({ clock, prices }, false), refusedScans),
     ...createAssistedTicketOperations(opening, closing, openSampleTicket({ clock, prices }, true), unpaidBlock),
     ...createReadOperations(reading, counts),
   ];

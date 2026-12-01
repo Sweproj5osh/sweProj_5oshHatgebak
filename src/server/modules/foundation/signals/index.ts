@@ -1,15 +1,18 @@
 /**
  * Signals — owner: the team (Area 1, Zeyad's slice of the work plan). May-fail set.
  * Derived facts for the dashboard and the inspector's list, computed by jobs and served by reads: hourly occupancy
- * snapshots per site (Rule G: never the truth), licence-expiry flags, and the far-away scan flags ticketing raises
- * (task B15). Needs ticketing's open tickets and capacity port, and licensing's licence list, through narrow ports the
- * composition root fills. Provides ticketing the place to raise its flags; nothing else to other modules.
+ * snapshots per site (Rule G: never the truth), licence-expiry flags, the far-away scan flags ticketing raises
+ * (task B15), the refused-scan counter (SR9) and the chosen-site rank (SR11, ADR-32). Needs ticketing's tickets and
+ * capacity port, and licensing's licence list, through narrow ports the composition root fills. Provides ticketing the
+ * places to raise its flags and count its refused scans; nothing else to other modules.
  */
 import type { Operation } from '../../../shared/operation-contract';
 import type { ScheduledJob } from '../scheduler/index';
 import { createFarAwayScanFlags, readFarAwayScanFlags, type FarAwayScanReadDependencies } from './far-away-scans';
 import { createLicenceExpiryJob, readLicenceExpiryFlags, type LicenceExpiryJobDependencies } from './licence-expiry';
 import { createOccupancySnapshotJob, readOccupancy, type OccupancyJobDependencies } from './occupancy';
+import { readRefusedScans, type RefusedScanReadDependencies } from './refused-scans';
+import { readSiteRanking, type SiteRankingDependencies } from './site-ranking';
 
 export {
   DEFAULT_OCCUPANCY_HOURS,
@@ -35,6 +38,15 @@ export {
 } from './licence-expiry';
 
 export { FAR_AWAY_SCAN_FLAGS_TABLE, createFarAwayScanFlags, type FarAwayScanReadDependencies } from './far-away-scans';
+export {
+  REFUSED_SCANS_OPERATION,
+  REFUSED_SCANS_TABLE,
+  createRefusedScanCounter,
+  type RefusedScanDependencies,
+  type RefusedScanRow,
+  type SiteRefusals,
+} from './refused-scans';
+export { SITE_RANKING_OPERATION, type RankedSite } from './site-ranking';
 
 export type SignalsDependencies = OccupancyJobDependencies & LicenceExpiryJobDependencies;
 
@@ -44,6 +56,6 @@ export function signalJobs(dependencies: SignalsDependencies): readonly Schedule
 }
 
 /** The reads this module answers; the composition root calls this once and registers the result (P4). */
-export function operations(dependencies: FarAwayScanReadDependencies): readonly Operation[] {
-  return [readOccupancy(), readLicenceExpiryFlags(), readFarAwayScanFlags(dependencies)];
+export function operations(dependencies: FarAwayScanReadDependencies & RefusedScanReadDependencies & SiteRankingDependencies): readonly Operation[] {
+  return [readOccupancy(), readLicenceExpiryFlags(), readFarAwayScanFlags(dependencies), readRefusedScans(dependencies), readSiteRanking(dependencies)];
 }
