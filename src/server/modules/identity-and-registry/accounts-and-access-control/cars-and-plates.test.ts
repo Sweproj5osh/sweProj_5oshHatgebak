@@ -104,7 +104,9 @@ describe('A4 the rest of the join', () => {
     expect(second.ok).toBe(true);
     expect((await world.accounts.personalData.ownCars(driver)).map((car) => car.plate)).toEqual(['ABC123', 'XYZ9']);
     expect(await world.accounts.personalData.addCar(attendantOfSiteA, 'ABC 123')).toEqual({ ok: false, error: 'not a driver' });
-    expect(await world.accounts.personalData.addCar(driver, 'ب ج د ١٢٣')).toEqual({ ok: false, error: 'invalid plate' });
+    expect(await world.accounts.personalData.addCar(driver, 'ب ج د ١٢٣')).toMatchObject({ ok: true });
+    expect((await world.accounts.personalData.ownCars(driver)).map((car) => car.plate)).toContain('بجد123');
+    expect(await world.accounts.personalData.addCar(driver, 'AB ج 12')).toEqual({ ok: false, error: 'invalid plate' });
     expect(await world.accounts.personalData.addCar(driver, '')).toEqual({ ok: false, error: 'invalid plate' });
   });
 

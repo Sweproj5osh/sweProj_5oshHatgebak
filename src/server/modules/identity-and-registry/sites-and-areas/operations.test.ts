@@ -122,13 +122,13 @@ describe('A6 through the entry point', () => {
     expect(entries.map((entry) => [entry.operation, entry.reason])).toEqual([['sites.changeCapacity', 'Two spaces repainted']]);
   });
 
-  it('answers the driver\'s map request with "unknown" band and no fee while ticketing and prices are not composed, and refuses a missing point', async () => {
+  it('answers the driver\'s map request with the band counted from the tickets and no fee while no price is known (ADR-29), and refuses a missing point', async () => {
     const siteId = await createSiteInDistrictOne();
     const driver = valueOf(await world.accounts.personalData.createPerson('self registration', 'driver', '01099999999', 'A Driver'));
     const token = tokenFor('driver', { personId: driver });
     const map = await application.handle(readRequest('/sites', token, { latitude: '30.0626', longitude: '31.2197', radius: '500' }));
     expect(map.status).toBe(200);
-    expect((map.body as { sites: { siteId: string; band: string }[] }).sites).toMatchObject([{ siteId, band: 'unknown', firstHourFee: null }]);
+    expect((map.body as { sites: { siteId: string; band: string }[] }).sites).toMatchObject([{ siteId, band: 'free', firstHourFee: null }]);
     const missingPoint = await application.handle(readRequest('/sites', token, { radius: '500' }));
     expect(missingPoint).toEqual({ status: 400, body: { error: 'invalid point' } });
   });

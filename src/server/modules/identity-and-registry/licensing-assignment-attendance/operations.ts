@@ -1,16 +1,17 @@
 import type { Operation } from '../../../shared/operation-contract';
-import type { Authorization } from '../accounts-and-access-control/index';
+import type { Authorization, PersonalData } from '../accounts-and-access-control/index';
 import { signedSiteCodes, type SiteRegistry } from '../sites-and-areas/index';
 import type { LicensingAssignmentAttendance } from './index';
 import { assignmentEndpoints } from './assignments-controller';
 import { clockIn, clockOut, readOffSiteFlags, recordLocation } from './attendance-controller';
 import { SAMPLE } from './controller-support';
 import { issueLicence, readLicenceStatus } from './licences-controller';
+import { readBadge, readBadgeCode } from './badges-controller';
 
 export interface LicensingOperationsDependencies {
   readonly licensing: LicensingAssignmentAttendance;
-  /** The accounts module: its Authorization decides who may read which attendant's licence (P10). */
-  readonly accounts: { readonly authorization: Authorization };
+  /** The accounts module: its Authorization decides who may read which attendant's licence (P10); the badge scan shows the name (FR2.7). */
+  readonly accounts: { readonly authorization: Authorization; readonly personalData: Pick<PersonalData, 'badgeNameOf'> };
   readonly siteRegistry: SiteRegistry;
   /** The secret the site codes are signed with; the clock-in and clock-out sample bodies carry a code signed the same way. */
   readonly siteCodeSecret: string;
@@ -35,6 +36,8 @@ export function licensingOperations({ licensing, accounts, siteRegistry, siteCod
     endpoints.assignInspector,
     issueLicence(licensing, districtOfSite),
     readLicenceStatus(licensing, accounts.authorization),
+    readBadge({ licensing, authorization: accounts.authorization, personalData: accounts.personalData, siteRegistry, siteCodeSecret }),
+    readBadgeCode({ licensing, authorization: accounts.authorization, personalData: accounts.personalData, siteRegistry, siteCodeSecret }),
     clockIn(licensing, districtOfSite, sampleCodes.entryCode),
     clockOut(licensing, districtOfSite, sampleCodes.exitCode),
     recordLocation(licensing),

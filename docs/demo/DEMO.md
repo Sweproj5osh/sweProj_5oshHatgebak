@@ -14,7 +14,8 @@ npx tsx demo/01-driver-journey.ts       # about 1 second each
 npx tsx demo/02-fees-and-payment.ts
 npx tsx demo/03-integrity-guarantees.ts
 npx tsx demo/04-jobs-and-money-check.ts
-./demo/run-all.sh                       # all four in a row
+npx tsx demo/05-driver-badge-and-feedback.ts
+./demo/run-all.sh                       # all five in a row
 NO_COLOR=1 npx tsx demo/01-driver-journey.ts > out.txt   # plain text, for slides
 ```
 
@@ -28,6 +29,7 @@ Ready-made plain-text output of each is in `demo/output/`.
 | **01 Driver journey** (real server wiring) | Chair is bootstrapped and signs in with code + password; committee creates district, zone, street with 3 spaces and opening hours; a driver signs in by phone and saves a car; scans the entry sign; ticket opens; street fills up; the 4th car is refused; the Chair reads the audit trail | Server stamps the time; signed site codes; one open ticket per car; roles enforced; same request id gives the same answer; refused writes leave no audit entry; the audit trail contains no plate, phone, password or code |
 | **02 Fees and payment** | Five drivers leave three streets at different times: a 3h20 stay (25 EGP), a resident (0), a 14-hour stay held to the 50 EGP cap, a declined card, a "pending" provider answer, a receipt | Fee arithmetic lives only in Committee Prices; the phone never sends a time or an amount; payment cannot be taken twice; "pay later or pay cash" when the provider is unsure |
 | **04 Jobs, flags and the money check** (Zeyad's slice; the test composition, clock moved by hand) | Three server copies tick at once and one due time runs once; a forgotten ticket is closed by the system after 24 hours; a thirteen-month-old ticket forgets its driver; a scan 2 km away is accepted and flagged; the hourly occupancy snapshot; the Chair's money check adds up and exports as a file; notifications down, every close still lands | The scheduler claims each due time in PostgreSQL (ADR-28); jobs are audited actions of the system actor; the flag keeps no coordinates; the money check stores nothing (Rule G); a member sees only their district |
+| **05 The driver app completed** (real server wiring; ADR-29) | The committee prints an attendant's badge; a driver saves an Egyptian plate typed in Arabic; the map shows the band and the fee; the driver parks, pays and rates once; reports misconduct with a photo from the ticket; reads the two alerts the server sent; checks the badge, genuine and forged; loses the connection | One canonical plate; the map's two ports are bound; one rating per paid ticket; the report's text stays out of the audit entry; an alert is never sent twice; a badge is a signed code, read live; offline means nothing was sent |
 | **03 Integrity under stress** | 20 drivers want 5 spaces; a phone retries one scan 10 times at once; a request id is reused with other content; sign-in code guessing; 2,000 random stays vs the cap; someone edits the audit log underneath the app | Exactly 5 tickets; one ticket for 10 retries; brute force is shut out; the hash chain catches an edited entry and a cut tail |
 
 Suggested order for a short presentation: 01 (the main flow), 02 (money), 03 (why the design ranks integrity first),
@@ -52,11 +54,11 @@ and `npm run fitness` (7 static architecture checks pass).
    simultaneous opens for 5 spaces through the entry point. In memory it issued 6 tickets in 30 of 30 runs; on
    PostgreSQL without a site lock, 11 to 14. With the PostgreSQL ticket store's site lock (ADR-23) it issues exactly 5 in
    30 of 30 runs, and the test "B6 the last-space rule across separate transactions" pins it.
-2. **Approvals are not composed yet** (see `ticketingPortsFrom` and `APPROVALS_NOT_COMPOSED_YET` in `src/server/composition/compose-server.ts`): on the real server a
-   price cannot be applied, so a ticket cannot close with a fee; and licence changes are never applied, so the
-   attendant flow (clock-in, assisted tickets, cash) cannot be driven there. Demo 02 works around the first with the
-   test composition; the attendant flow is not demoed.
-3. **The map shows no free-space band or first-hour fee** (`band: "unknown"`, `firstHourFee: null`) because those two ports
-   are not wired (`docs/team/QUESTIONS.md` item 17). Demo 01 prints two server log lines at that step; they are expected.
+2. **Approvals are composed for prices, not yet for licences** (pull request #49; `APPROVALS_NOT_COMPOSED_YET` in
+   `src/server/composition/compose-server.ts` remains for licence changes): on the real server the Chair sets a price
+   through `POST /approval-requests` (demos 01 and 05 do), but licence changes are never applied, so the attendant flow
+   (clock-in, assisted tickets, cash) cannot be driven there and is not demoed.
+3. **The map's free-space band and first-hour fee are wired now** (the composition root binds ticketing's counts and the
+   price list to the registry's two ports, ADR-29): demo 05 shows `band: "free"` and the fee once the Chair has set a price.
 4. **A zero-fee ticket stays "unpaid"** (the resident in demo 02). Worth agreeing with the ticketing owner how a 0 EGP
    ticket should be shown.

@@ -28,12 +28,17 @@ Run `npm run typecheck` from the repository root. Run `npm run bundle --workspac
 ## Test the driver workspace
 
 1. Run `npm ci`, then start Expo with `EXPO_PUBLIC_API_URL` set to the reachable, trusted HTTPS origin. Connect a test backend with a driver sign-in code, a seeded site, its signed parking codes and a published price. The default server stores one-time codes in a recording adapter and does not send text messages. Use a test deployment or harness that gives you the code.
-2. Sign in as a driver. Under **Saved cars**, save a test plate such as `ABC 123` and confirm the server's normalized value appears. The current plate contract accepts Latin letters and digits.
+2. Sign in as a driver. Under **Saved cars**, save a test plate such as `ABC 123`, or an Egyptian plate from the keypad such as `ب ج د ١٢٣`, and confirm the server's normalized value appears (`ABC123`, `بجد123`: Eastern Arabic digits become Western, every alef is bare).
 3. Under **Nearby parking**, grant foreground location or enter the seeded site's coordinates. Expect numbered pins and a matching list with availability and price where the server supplies them. Results refresh every 15 seconds while the screen is open.
 4. Choose a site and saved car under **Tickets**. Scan its entry code or paste the signed text, then open the ticket. Select the open ticket, enter the exit code and close it. Check that history shows the closed ticket and that its receipt shows the plate, fee and server times. On a disposable test account, retry with the same inputs after a dropped connection.
-5. Switch to Arabic and check the layout direction. In **Privacy**, use a disposable account reference if testing the confirmation and erasure flow.
+5. Under **Tickets**, select the closed ticket: once it is paid, tap one of the five star buttons to rate the attendant (one rating per paid ticket; a second tap is refused by the server). Type what happened under **Report misconduct**, take a photo with the camera, and **Send the report**: it lands with the committee member of the site's district, text and photo kept on the server only.
+6. Under **Alerts**, expect one line when the ticket closed and one when it was paid. The server's outbox job sends them within a minute of the action (`npm start`), or at once in a test through `application.outboxDelivery.run()`.
+7. Under **Check a badge**, scan the QR code of an attendant's badge or paste its text. Expect the licence state, the name and the site; a badge nobody signed answers "forged". The committee prints a badge's text from `GET /attendants/:attendantId/badge-code`.
+8. Switch to Arabic and check the layout direction. In **Privacy**, use a disposable account reference if testing the confirmation and erasure flow.
 
-The payment button uses the existing simulated payment contract and requires the payment route to be composed. The driver's attendant badge, reports, ratings and notifications require server contracts. Device camera and location checks should be run on a physical phone.
+The payment button uses the existing simulated payment contract. Device camera and location checks should be run on a physical phone. Without a connection every button answers "No connection. Nothing was sent; check the signal and try again." and keeps nothing on the device (task D6, ADR-09).
+
+The whole journey is also an automated test on the server's own composition: `src/apps/shared-client/driver/driver-journey.test.ts` signs in, saves an Arabic plate, finds the street, parks, pays, reads the receipt, rates, reports with a photo, reads the alerts and checks a badge, all through the entry point. The client's own cases are in `driver-client.test.ts` beside it.
 
 From the repository root, with a development PostgreSQL connection in `POSTGRES_URL`, run `npx tsx demo/01-driver-journey.ts` for the server-side journey. The demo uses isolated test data and covers sign-in, car registration, nearby search, ticket opening and history. The automated driver client tests are in `src/apps/shared-client`.
 

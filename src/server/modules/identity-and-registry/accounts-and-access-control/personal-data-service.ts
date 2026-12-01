@@ -171,6 +171,14 @@ export class PersonalDataService implements PersonalData {
    * sign-in code and access facts. The person reference stays, marked erased, so their tickets and audit entries remain
    * whole while nothing resolves to a human being any more. A driver erases themself; the Chair erases anyone but a Chair.
    */
+  async badgeNameOf(personId: PersonId): Promise<string | undefined> {
+    const person = await this.dependencies.people.find(this.database, personId);
+    if (person === undefined || person.role === 'driver' || person.erased) {
+      return undefined;
+    }
+    return (await this.dependencies.personalData.detailsOf(this.database, personId))?.displayName;
+  }
+
   async erase(actor: PersonId, personId: PersonId): Promise<Result<ErasureReport, ErasureRefusal>> {
     const person = await this.dependencies.people.find(this.database, personId);
     if (person === undefined) {

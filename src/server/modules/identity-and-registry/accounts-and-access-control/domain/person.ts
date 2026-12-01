@@ -17,7 +17,14 @@ export interface Person {
 const MAXIMUM_DISPLAY_NAME_LENGTH = 100;
 
 /** Plates in version one are English letters and digits (no Arabic-language processing yet), up to ten of them. */
-const PLATE = /^[A-Z0-9]{1,10}$/;
+/** A plate in Latin letters and digits, as the first version accepted it. */
+const LATIN_PLATE = /^[A-Z0-9]{1,10}$/;
+/** An Egyptian plate as written in Arabic: Arabic letters and digits, in either order, once the digits are Western. */
+const EGYPTIAN_PLATE = /^[\u0621-\u064A0-9]{1,10}$/;
+const EASTERN_ARABIC_DIGITS = '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669';
+/** The alef forms a plate may be typed with; the plate itself carries the bare letter. */
+const ALEF_FORMS = /[\u0622\u0623\u0625]/g;
+const BARE_ALEF = '\u0627';
 
 /** Egyptian mobile numbers: 010, 011, 012 or 015 followed by eight digits, with or without the +20 country code. */
 const EGYPTIAN_MOBILE = /^(?:\+20|0020|0)?(1[0125]\d{8})$/;
@@ -39,9 +46,17 @@ export function normalisePhone(phone: string): Result<string, 'invalid phone'> {
 }
 
 /** Upper case with spaces and dashes removed, so "abc 123" and "ABC-123" are the same plate. */
+/**
+ * One canonical text per plate: no spaces or hyphens, Latin letters in capitals, Eastern Arabic digits as Western ones
+ * and every alef bare, so "ب ج د ١٢٣" and "بجد123" are the same car. Latin and Arabic letters never mix on one plate.
+ */
 export function normalisePlate(plate: string): Result<string, 'invalid plate'> {
-  const compact = plate.toUpperCase().replace(/[\s-]/g, '');
-  return PLATE.test(compact) ? succeed(compact) : fail('invalid plate');
+  const compact = plate.toUpperCase().replace(/[\s-]/g, '').replace(ALEF_FORMS, BARE_ALEF).replace(/[\u0660-\u0669]/g, westernDigit);
+  return LATIN_PLATE.test(compact) || EGYPTIAN_PLATE.test(compact) ? succeed(compact) : fail('invalid plate');
+}
+
+function westernDigit(easternDigit: string): string {
+  return String(EASTERN_ARABIC_DIGITS.indexOf(easternDigit));
 }
 
 export function normaliseDisplayName(displayName: string): Result<string, 'invalid name'> {

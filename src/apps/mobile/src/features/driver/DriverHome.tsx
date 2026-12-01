@@ -8,11 +8,15 @@ import { Button, styles } from '../../controls';
 import type { ScreenProps } from '../../registry';
 import { serverAddress } from '../../server-address';
 import { NearbyMap } from './NearbyMap';
-import { createDriverClient, driverError, siteFromCode } from '@5osh-hatgebak/shared-client/driver/driver-client';
+import { BadgeScan } from './BadgeScan';
+import { Notifications } from './Notifications';
+import { PlateKeypad } from './PlateKeypad';
+import { TicketFeedback } from './TicketFeedback';
+import { createDriverClient, driverError, siteFromCode, type DriverClient } from '@5osh-hatgebak/shared-client/driver/driver-client';
 
-type Client = ReturnType<typeof createDriverClient>;
+type Client = DriverClient;
 type Answer<Method extends keyof Client> = Awaited<ReturnType<Client[Method]>>;
-type Page = 'nearby' | 'cars' | 'tickets' | 'privacy';
+type Page = 'nearby' | 'cars' | 'tickets' | 'badge' | 'alerts' | 'privacy';
 
 export function DriverHome({ token, language }: ScreenProps) {
   const address = serverAddress();
@@ -34,6 +38,11 @@ const previewClient: Client = {
   pay: previewUnavailable,
   receipt: previewUnavailable,
   erase: previewUnavailable,
+  badge: previewUnavailable,
+  attachPhoto: previewUnavailable,
+  reportMisconduct: previewUnavailable,
+  rate: previewUnavailable,
+  notifications: async () => [],
 };
 
 export function DriverPreview({ language }: Pick<ScreenProps, 'language'>) {
@@ -128,6 +137,8 @@ function DriverScreens({ client, language }: { client: Client; language: ScreenP
     { page: 'nearby', title: label('Nearby parking', 'مواقف قريبة') },
     { page: 'cars', title: label('Saved cars', 'السيارات المحفوظة') },
     { page: 'tickets', title: label('Tickets', 'التذاكر') },
+    { page: 'badge', title: label('Check a badge', 'تحقق من شارة') },
+    { page: 'alerts', title: label('Alerts', 'التنبيهات') },
     { page: 'privacy', title: label('Privacy', 'الخصوصية') },
   ];
 
@@ -172,7 +183,8 @@ function DriverScreens({ client, language }: { client: Client; language: ScreenP
     </>}
     {page === 'cars' && <>
       {cars.map(car => <Text key={car.carRef}>{car.plate}</Text>)}
-      {fields(label('Plate in Latin letters and digits', 'اللوحة بالحروف اللاتينية والأرقام'), plate, setPlate)}
+      {fields(label('Plate (Egyptian in Arabic, or Latin letters and digits)', 'اللوحة (مصرية بالعربية، أو حروف لاتينية وأرقام)'), plate, setPlate)}
+      <PlateKeypad language={language} disabled={busy} onKey={text => setPlate(current => current + text)} onBackspace={() => setPlate(current => current.slice(0, -1))} />
       {action(label('Save car', 'احفظ السيارة'), async () => {
         await client.saveCar(plate.trim());
         setPlate('');
@@ -227,8 +239,11 @@ function DriverScreens({ client, language }: { client: Client; language: ScreenP
         })}
         {action(label('Show receipt', 'اعرض الإيصال'), async () => setReceipt(await client.receipt(selected.ticketId)))}
         {receipt && <Text>{receipt.plate} · {receipt.fee} EGP{'\n'}{receipt.openedAt} → {receipt.closedAt}</Text>}
+        <TicketFeedback key={selected.ticketId} client={client} ticketId={selected.ticketId} paid={selected.paymentStatus === 'paid'} language={language} />
       </>}
     </>}
+    {page === 'badge' && <BadgeScan client={client} language={language} />}
+    {page === 'alerts' && <Notifications client={client} language={language} />}
     {page === 'privacy' && <>
       <Text>{label('We send your phone number to sign in, your plate to manage parking tickets, and your location when you search for nearby parking. You can request erasure of your personal data.', 'نرسل رقم هاتفك لتسجيل الدخول ولوحة سيارتك لإدارة التذاكر وموقعك عند البحث عن موقف قريب. يمكنك طلب حذف بياناتك الشخصية.')}</Text>
       {fields(label('Your account reference', 'معرف حسابك'), personId, value => { setPersonId(value); setConfirmErase(false); })}
