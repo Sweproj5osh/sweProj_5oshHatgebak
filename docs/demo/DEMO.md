@@ -54,12 +54,11 @@ and `npm run fitness` (7 static architecture checks pass).
    simultaneous opens for 5 spaces through the entry point. In memory it issued 6 tickets in 30 of 30 runs; on
    PostgreSQL without a site lock, 11 to 14. With the PostgreSQL ticket store's site lock (ADR-23) it issues exactly 5 in
    30 of 30 runs, and the test "B6 the last-space rule across separate transactions" pins it.
-2. **Approvals are not composed yet** (see `ticketingPortsFrom` and `APPROVALS_NOT_COMPOSED_YET` in `src/server/composition/compose-server.ts`): on the real server a
-   price cannot be applied, so a ticket cannot close with a fee; and licence changes are never applied, so the
-   attendant flow (clock-in, assisted tickets, cash) cannot be driven there. Demo 02 works around the first with the
-   test composition; the attendant flow is not demoed.
+2. **Approvals are composed for prices, not yet for licences** (pull request #49; `APPROVALS_NOT_COMPOSED_YET` in
+   `src/server/composition/compose-server.ts` remains for licence changes): on the real server the Chair sets a price
+   through `POST /approval-requests` (demos 01 and 05 do), but licence changes are never applied, so the attendant flow
+   (clock-in, assisted tickets, cash) cannot be driven there and is not demoed.
 3. **The map's free-space band and first-hour fee are wired now** (the composition root binds ticketing's counts and the
-   price list to the registry's two ports, ADR-29): demo 01 shows `band: "free"` and the fee once a price exists; on
-   the real server the fee still waits for the approvals gap above.
+   price list to the registry's two ports, ADR-29): demo 05 shows `band: "free"` and the fee once the Chair has set a price.
 4. **A zero-fee ticket stays "unpaid"** (the resident in demo 02). Worth agreeing with the ticketing owner how a 0 EGP
    ticket should be shown.

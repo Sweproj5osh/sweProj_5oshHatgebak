@@ -20,7 +20,7 @@ plate rule refused, and for the map's free-space band and fee, whose two ports t
   chosen (ADR-11); and a notifier that keeps each message under its event id before sending, so an at-least-once
   delivery never sends twice and a failed delivery is retried by the outbox (ADR-07). The staff side (assign, decide,
   escalate, inspections, road blocks, disputes) stays Marcelino's, against the interfaces as he declared them.
-  Migration 0006 adds the records tables of the three schemas 0001 created.
+  Migration 0008 adds the records tables of the three schemas 0001 created.
 - **Egyptian plates are accepted**: one canonical text per plate, Eastern Arabic digits made Western and every alef bare,
   Latin and Arabic letters never mixed. The app offers a plate keypad.
 - **The map's two ports are bound** by the composition root to ticketing's counts and the price list once both exist.
@@ -31,6 +31,6 @@ plate rule refused, and for the map's free-space band and fee, whose two ports t
 - Waiting for the staff side before any driver item: the driver app would ship without its SRS "must" items.
 
 ## Consequences
-- The driver journey runs end to end on the server's own composition (`driver-journey.test.ts`), except that the price
-  still needs an approving price list until the approvals desk is composed (`docs/demo/DEMO.md`, known gap 2).
+- The driver journey runs end to end on the server's own composition (`driver-journey.test.ts`), the price set by the
+  Chair through Karim's approvals desk (pull request #49), with no stand-in anywhere but the phone network.
 - Marcelino builds the staff side on the desks' stores: `MisconductReportDesk.reportsOfDistrict`, `RatingDesk.averageOfSite`.

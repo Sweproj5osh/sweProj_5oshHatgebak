@@ -11,7 +11,6 @@ import { randomUUID } from 'node:crypto';
 import { BOOTSTRAP_CHAIR_NAME_VARIABLE, BOOTSTRAP_CHAIR_PHONE_VARIABLE } from '../src/server/composition/bootstrap';
 import { createLicensingStores } from '../src/server/modules/identity-and-registry/licensing-assignment-attendance/index';
 import { signedSiteCodes } from '../src/server/modules/identity-and-registry/sites-and-areas/index';
-import { createPriceList } from '../src/server/modules/parking-and-prices/committee-prices/index';
 import { FixedClock } from '../src/server/shared/clock';
 import { composeTestServer } from '../src/server/test-support/compose-test-application';
 import { publicRequest, readRequest, TEST_ADDRESS, writeRequest } from '../src/server/test-support/test-helpers';
@@ -40,14 +39,7 @@ const OUTLINE = [
 
 const international = (phone: string): string => `+20${phone.slice(1)}`;
 const clock = new FixedClock(START);
-// The approvals desk is not composed yet (DEMO.md, known gap 2), so this demo takes a price list that approves (P24).
-const app = composeTestServer({
-  database: await demoDatabase('driver_badge_and_feedback'),
-  tokenSecret: TOKEN_SECRET,
-  siteCodeSecret: SITE_CODE_SECRET,
-  clock,
-  moduleDependencies: { prices: createPriceList({ isApproved: () => true }) },
-});
+const app = composeTestServer({ database: await demoDatabase('driver_badge_and_feedback'), tokenSecret: TOKEN_SECRET, siteCodeSecret: SITE_CODE_SECRET, clock });
 const handle = fromAddress(app.handle, TEST_ADDRESS);
 
 function must(value: string | undefined, what: string): string {
@@ -73,7 +65,8 @@ async function streetWithALicensedAttendant() {
   const zoneId = must((await asChair('/zones', { districtId, label: 'Zamalek zone 1' })).zoneId, 'zoneId');
   const siteId = must((await asChair('/sites', { zoneId, label: '26 July Street', outline: OUTLINE, capacity: 3 })).siteId, 'siteId');
   await asChair('PUT /sites/:siteId/opening-hours', { siteId, hours: 'daily 00:00-24:00' });
-  await app.moduleDependencies.prices.applyApprovedVersion({ versionId: 'price-1', siteId, firstHourFee: 10, eachLaterHourFee: 5, dailyCap: 50, validFrom: '2026-11-01T00:00:00.000Z' }, 'approval-1');
+  // The Chair files the price and, acting directly, it is approved and applied at once (Karim's approvals, PR #49).
+  await asChair('/approval-requests', { kind: 'price change', reason: 'Opening prices', siteId, firstHourFee: 10, eachLaterHourFee: 5, dailyCap: 50 });
   const attendantId = must((await asChair('/people', { role: 'attendant', phone: '01012345679', displayName: 'Mahmoud Said' })).personId, 'personId');
   const licensing = createLicensingStores();
   await licensing.assignments.saveAttendant(app.database, { attendantId, siteId, shiftId: 'morning', assignedBy: bootstrap.chairId, assignedAt: START.toISOString() });
@@ -85,7 +78,7 @@ async function streetWithALicensedAttendant() {
 
 async function main(): Promise<void> {
   title('DEMO 5  -  The driver app completed: Arabic plates, badge, rating, report, alerts (real server wiring)');
-  say('Every step is a request through the same entry point the server uses; only the phone network, the SMS provider and the message provider are recorded stand-ins.');
+  say('Every step is a request through the same entry point the server uses, the price set by the Chair through the approvals desk; only the phone network, the SMS provider and the message provider are recorded stand-ins.');
 
   scene(1, 'The committee sets up a street with a licensed attendant and prints the attendant\'s badge');
   const street = await streetWithALicensedAttendant();

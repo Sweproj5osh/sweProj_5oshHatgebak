@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { BOOTSTRAP_CHAIR_NAME_VARIABLE, BOOTSTRAP_CHAIR_PHONE_VARIABLE } from '../../../server/composition/bootstrap';
 import { createLicensingStores } from '../../../server/modules/identity-and-registry/licensing-assignment-attendance/index';
 import { signedSiteCodes } from '../../../server/modules/identity-and-registry/sites-and-areas/index';
-import { createPriceList } from '../../../server/modules/parking-and-prices/committee-prices/index';
 import { FixedClock } from '../../../server/shared/clock';
 import { composeTestServer, type ComposedApplication } from '../../../server/test-support/compose-test-application';
 import { publicRequest, readRequest, TEST_ADDRESS, writeRequest } from '../../../server/test-support/test-helpers';
@@ -52,11 +51,8 @@ async function streetSetUpByTheCommittee(application: ComposedApplication) {
   const zoneId = must((await asChair('/zones', { districtId, label: 'Zamalek zone 1' })).zoneId, 'zoneId');
   const siteId = must((await asChair('/sites', { zoneId, label: '26 July Street', outline: OUTLINE, capacity: 3 })).siteId, 'siteId');
   await asChair('PUT /sites/:siteId/opening-hours', { siteId, hours: 'daily 00:00-24:00' });
-  const priced = await application.moduleDependencies.prices.applyApprovedVersion(
-    { versionId: 'price-1', siteId, firstHourFee: 10, eachLaterHourFee: 5, dailyCap: 50, validFrom: '2026-11-01T00:00:00.000Z' },
-    'approval-1',
-  );
-  if (!priced.applied) throw new Error(`price: ${priced.reason}`);
+  // The Chair files the price and, acting directly, it is approved and applied at once (Karim's approvals, PR #49).
+  await asChair('/approval-requests', { kind: 'price change', reason: 'Opening prices', siteId, firstHourFee: 10, eachLaterHourFee: 5, dailyCap: 50 });
   const attendantId = must((await asChair('/people', { role: 'attendant', phone: '01012345679', displayName: 'Mahmoud Said' })).personId, 'personId');
   const licensing = createLicensingStores();
   await licensing.assignments.saveAttendant(application.database, { attendantId, siteId, shiftId: 'morning', assignedBy: bootstrap.chairId, assignedAt: START.toISOString() });
@@ -81,8 +77,7 @@ async function driverSignedIn(application: ComposedApplication) {
 describe('the driver journey, end to end on the server\'s own composition', () => {
   it('signs in, saves an Arabic plate, finds the street, parks, pays, gets the receipt, rates, reports with a photo, reads the alerts and checks the badge', async () => {
     const clock = new FixedClock(START);
-    // The approvals desk is not composed yet, so the server's price list approves nothing; the journey takes one that does (P24).
-    const application = composeTestServer({ tokenSecret: TOKEN_SECRET, siteCodeSecret: SITE_CODE_SECRET, clock, moduleDependencies: { prices: createPriceList({ isApproved: () => true }) } });
+    const application = composeTestServer({ tokenSecret: TOKEN_SECRET, siteCodeSecret: SITE_CODE_SECRET, clock });
     const street = await streetSetUpByTheCommittee(application);
     const driver = await driverSignedIn(application);
 
