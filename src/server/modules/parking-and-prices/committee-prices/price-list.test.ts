@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { freshTestDatabase } from '../../../test-support/postgres-test-database';
 import { createPriceList, type PriceLookup, type PriceVersion } from './index';
 
 /**
@@ -34,7 +35,7 @@ function moment(isoText: string): Date {
 /** A price list whose approvals check accepts exactly the request ids it is given. */
 function priceListApproving(...approvedRequestIds: string[]) {
   const approved = new Set(approvedRequestIds);
-  return createPriceList({ isApproved: (approvalRequestId) => approved.has(approvalRequestId) });
+  return createPriceList({ isApproved: (approvalRequestId) => approved.has(approvalRequestId), tables: freshTestDatabase() });
 }
 
 /** A price list holding the October and November versions of the task sheet's example. */
@@ -151,6 +152,7 @@ describe('B3 accepting new versions only from the approvals area', () => {
         await Promise.resolve();
         return approvalRequestId === 'approval-october';
       },
+      tables: freshTestDatabase(),
     });
     expect(await priceList.applyApprovedVersion(octoberVersion, 'approval-october')).toEqual({ applied: true });
     expect(await priceList.applyApprovedVersion(novemberVersion, 'approval-other')).toEqual({
@@ -178,6 +180,7 @@ describe('B3 accepting new versions only from the approvals area', () => {
         await Promise.resolve();
         return true;
       },
+      tables: freshTestDatabase(),
     });
     const outcomes = await Promise.all([
       priceList.applyApprovedVersion(priceVersion({ versionId: 'first' }), 'approval-one'),
@@ -210,7 +213,7 @@ describe('B3 accepting new versions only from the approvals area', () => {
 describe('B3 report', () => {
   it('reports how long a lookup takes with 1,000 versions at one site', async () => {
     const versionCount = 1000;
-    const priceList = createPriceList({ isApproved: () => true });
+    const priceList = createPriceList({ isApproved: () => true, tables: freshTestDatabase() });
     const firstStart = Date.UTC(2020, 0, 1);
     const oneDay = 24 * 3600 * 1000;
     for (let day = 0; day < versionCount; day += 1) {
@@ -221,7 +224,8 @@ describe('B3 report', () => {
       expect(outcome.applied).toBe(true);
     }
 
-    const lookups = 20_000;
+    // Each lookup is a trip to PostgreSQL now (ADR-21), so the report times 1,000 lookups instead of 20,000 (owner's decision).
+    const lookups = 1_000;
     const started = performance.now();
     for (let count = 0; count < lookups; count += 1) {
       const lookupMoment = new Date(firstStart + (count % versionCount) * oneDay + 12 * 3600 * 1000);

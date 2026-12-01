@@ -2,6 +2,7 @@ import { createDriverClient, siteFromCode } from '../driver/driver-client';
 import { describe, expect, it } from 'vitest';
 import type { TestApplicationOptions } from '../../../server/test-support/compose-test-application';
 import { readRequest, TEST_TOKEN_SECRET, testApplication, tokenFor } from '../../../server/test-support/test-helpers';
+import { freshTestDatabase } from '../../../server/test-support/postgres-test-database';
 import { FixedClock } from '../../../server/shared/clock';
 import { answerDroppingHandle, type AnswerDrops } from '../../test-support/answer-dropping-handle';
 import { priceListFor, TEST_PRICE } from '../../test-support/ticketing-ports';
@@ -22,7 +23,7 @@ const scanAt = (siteId: string) => ({ siteId, carRef: CAR, entryCode: `entry-${s
  */
 async function buildStack(drops: AnswerDrops = { remaining: 0 }, moduleDependencies: TestApplicationOptions['moduleDependencies'] = {}) {
   const clock = new FixedClock(START);
-  const prices = await priceListFor(['site-1', 'site-2']);
+  const prices = await priceListFor(['site-1', 'site-2'], freshTestDatabase());
   const app = testApplication({ tokenSecret: TEST_TOKEN_SECRET, clock, moduleDependencies: { prices, ...moduleDependencies } });
   const handle = answerDroppingHandle(app.handle, drops);
   const api = new HttpTicketScanApi({ handle, token: () => tokenFor('driver') });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TEST_TOKEN_SECRET, testApplication, tokenFor } from '../../../server/test-support/test-helpers';
+import { freshTestDatabase } from '../../../server/test-support/postgres-test-database';
 import { respond, type HttpResponse } from '../../../server/shared/operation-contract';
 import { REQUEST_ID_HEADER } from '../../../server/shared/request-id';
 import { closedTicket, openTicket, TicketSeeder } from '../../../server/modules/money-and-governance/payments/testing/payments-test-world';
@@ -100,7 +101,7 @@ describe('D4 data layer: pay and receipt over the HTTP entry point', () => {
 
   it('reads the receipt from Karim\'s composed ticketing.receipt, a logged read: the plate from the join and one audit entry naming the request', async () => {
     const clock = new FixedClock(new Date('2026-11-09T08:00:00Z'));
-    const prices = await priceListFor(['site-1']);
+    const prices = await priceListFor(['site-1'], freshTestDatabase());
     const app = testApplication({ tokenSecret: TEST_TOKEN_SECRET, clock, moduleDependencies: { prices, plates: platesFor({ 'car-a': 'ABC123' }) } });
     const token = () => tokenFor('driver');
     let scanSerial = 1;

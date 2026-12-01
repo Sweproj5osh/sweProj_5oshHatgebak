@@ -52,12 +52,13 @@ const plates: PlateLookup = {
 
 // --- the application, composed the way the project's own payment tests compose it ----------------------------------
 const store = new TableTicketStore();
-const prices = createPriceList({ isApproved: () => true });
+const database = await demoDatabase('fees_and_payment');
+const prices = createPriceList({ isApproved: () => true, tables: database });
 const fees = createFeeCalculator({ isResident: (carRef, siteId) => siteId === 'site-1' && RESIDENT_CARS.has(carRef) });
 const gateway = createFakePaymentGateway();
 // Payments is composed by the root itself (P4); the demo only hands in the fake provider it wants to script.
 const app = composeTestApplication({
-  database: await demoDatabase('fees_and_payment'),
+  database,
   tokenSecret: TEST_TOKEN_SECRET,
   clock,
   moduleDependencies: { prices, fees, plates, tickets: store, paymentGateway: gateway },

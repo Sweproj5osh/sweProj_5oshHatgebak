@@ -31,7 +31,7 @@ export type ApplyVersionOutcome =
   | { readonly applied: true }
   | { readonly applied: false; readonly reason: ApplyVersionRefusal };
 
-/** Read the committee's prices. Writes come only from Approvals through `applyApprovedVersion` (B3). */
+/** Read the committee's prices, kept in PostgreSQL. Writes come only from Approvals through `applyApprovedVersion` (B3). */
 export interface PriceList {
   versionValidAt(siteId: string, moment: Date): Promise<PriceLookup>;
   /** Every version the site has had, earliest start first; empty for a site with no price (the price-history reads, team work plan). */
@@ -40,11 +40,24 @@ export interface PriceList {
 }
 
 /**
+ * The few table operations the price list stores its versions through: the same shape as the server's TableAccess
+ * (ADR-13), declared here because this module imports nothing outside its folder (F1). The server hands in its
+ * PostgreSQL tables (ADR-21): the committed ones, or one unit of work's when Approvals applies a version.
+ */
+export interface PriceTables {
+  read<Stored extends object>(table: string, key: string): Promise<Stored | undefined>;
+  list<Stored extends object>(table: string): Promise<readonly Stored[]>;
+  insert(table: string, key: string, row: object): Promise<void>;
+}
+
+/**
  * What the price list needs from the outside. This module imports nothing outside its folder (fitness function F1),
- * so whoever wires the system together passes in the question "has the approvals area approved this request?".
+ * so whoever wires the system together passes in the tables and the question "has the approvals area approved this
+ * request, for exactly this version's prices?".
  */
 export interface PriceListOptions {
-  readonly isApproved: (approvalRequestId: string) => boolean | Promise<boolean>;
+  readonly isApproved: (approvalRequestId: string, version: PriceVersion) => boolean | Promise<boolean>;
+  readonly tables: PriceTables;
 }
 
 /** Fee from entry time, exit time and a price version. No database, no network, no other module (B1, B2, B4). */
