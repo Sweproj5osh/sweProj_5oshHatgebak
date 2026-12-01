@@ -30,7 +30,7 @@ export class HttpTicketScanApi implements TicketScanApi {
   }
 
   async openTicket(input: OpenTicketScanInput): Promise<ScannedTicket> {
-    const body = { siteId: input.siteId, carRef: input.carRef, entryCode: input.entryCode };
+    const body = { siteId: input.siteId, carRef: input.carRef, entryCode: input.entryCode, ...(input.scanLocation ?? {}) };
     const answer = await this.server.write(DRIVER_OPEN_TICKET_PATH, input.requestId, body).catch(rethrowAsTicketScanRefusal);
     return readTicket(requiredRecord(answer, 'ticket'));
   }

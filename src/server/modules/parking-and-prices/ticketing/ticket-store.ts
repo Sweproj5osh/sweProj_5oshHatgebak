@@ -5,6 +5,9 @@ import type { PaymentStatus, Ticket } from './index';
 
 export type StoreRefusal = 'car already parked' | 'site full';
 
+/** What a ticket's driver reference becomes once retention cut the link to the person (task Z13). */
+export const RETIRED_DRIVER_REF = 'retired';
+
 export interface OpenRequest {
   /** Who sent it and with which request id; the same key always answers the same ticket. */
   readonly requestKey: string;
@@ -36,6 +39,13 @@ export interface TicketStore {
   /** A driver's tickets, newest first. */
   listByDriver(tables: TableAccess, driverRef: PersonId): Promise<readonly Ticket[]>;
   listOpenAt(tables: TableAccess, siteId: SiteId): Promise<readonly Ticket[]>;
+  /** Every open ticket at every site, for the stale-ticket sweep (task Z12). */
+  listOpen(tables: TableAccess): Promise<readonly Ticket[]>;
+  /**
+   * Retention (task Z13): the tickets closed before `before` whose driver reference is still a person's are given
+   * RETIRED_DRIVER_REF instead, in one indivisible step; returns the ids changed. The ticket itself stays whole.
+   */
+  cutDriverLinksClosedBefore(tables: TableAccess, before: Date): Promise<readonly TicketId[]>;
   /** The site's tickets closed from `from` (inclusive) to `to` (exclusive), oldest close first. */
   listClosedAt(tables: TableAccess, siteId: SiteId, from: Date, to: Date): Promise<readonly Ticket[]>;
   /**

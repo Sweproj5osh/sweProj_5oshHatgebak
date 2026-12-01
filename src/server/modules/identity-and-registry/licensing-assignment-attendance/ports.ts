@@ -58,6 +58,8 @@ export interface LicencesStore {
   add(tables: TableAccess, licence: LicenceRow): Promise<void>;
   find(tables: TableAccess, licenceId: LicenceId): Promise<LicenceRow | undefined>;
   ofAttendant(tables: TableAccess, attendantId: PersonId): Promise<LicenceRow | undefined>;
+  /** Every licence ever issued, oldest first. */
+  all(tables: TableAccess): Promise<readonly LicenceRow[]>;
   appendChange(tables: TableAccess, change: LicenceStateChangeRow): Promise<void>;
   /** Oldest first; empty for a licence that does not exist. */
   changesOf(tables: TableAccess, licenceId: LicenceId): Promise<readonly LicenceStateChangeRow[]>;

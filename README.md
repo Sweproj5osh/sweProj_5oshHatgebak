@@ -63,7 +63,9 @@ entry's id and previous hash come from the last entry, so appends are serialized
 PostgreSQL adapter takes `pg_advisory_xact_lock(<constant>)` inside the write's transaction before reading the last
 entry and inserting the next. Module owners
 register their operations as `WriteOperation` objects (see `src/server/shared/operation-contract.ts`); the audit-coverage
-test (`src/server/http/audit-coverage.test.ts`) then checks every registered write automatically.
+test (`src/server/http/audit-coverage.test.ts`) then checks every registered write automatically. A write no person
+triggers (a scheduled job's run) takes the same path through the `SystemActions` port with the system as the actor;
+the scheduler runs each job once per due time across every server copy (ADR-28, `docs/architecture/jobs.md`).
 
 ## Engineering rules
 1. Follow the work slices in the current team plan. Import other components through their public interfaces.
@@ -76,7 +78,8 @@ test (`src/server/http/audit-coverage.test.ts`) then checks every registered wri
 
 ## Where to read more
 - [docs/rules/ARCHITECTURE_RULES.md](docs/rules/ARCHITECTURE_RULES.md): the binding rules, the nine lettered rules A–I, the fitness functions.
-- [docs/adr/](docs/adr/README.md): the Architecture Decision Records (ADR-01 to ADR-26).
+- [docs/adr/](docs/adr/README.md): the Architecture Decision Records (ADR-01 to ADR-28).
+- [docs/architecture/jobs.md](docs/architecture/jobs.md): the scheduler and the jobs it runs (stale tickets, retention, outbox delivery).
 - [docs/archive/TEAM_TASKS.md](docs/archive/TEAM_TASKS.md): historical sprint tasks and measurements.
 - [docs/pdf/UML_Component_Architecture_V3_diagrams.pdf](docs/pdf/UML_Component_Architecture_V3_diagrams.pdf): the component diagrams.
 - [AGENTS.md](AGENTS.md): instructions for AI coding agents working here.

@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createServer, type Server } from 'node:https';
 import type { RequestHandler } from './handle-request';
-import type { HttpMethod } from '../shared/operation-contract';
+import type { HttpResponse, HttpMethod } from '../shared/operation-contract';
 import type { HttpRequest } from './http';
 
 const METHODS: readonly HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
@@ -43,7 +43,7 @@ export function createHttpsServer(handle: RequestHandler, certificate: TlsCertif
     try {
       const request = await toHttpRequest(incoming);
       const response = await handle(request);
-      writeJson(outgoing, response.status, response.body);
+      writeResponse(outgoing, response);
     } catch (error) {
       writeJson(outgoing, 400, { error: error instanceof Error ? error.message : 'unreadable request' });
     }
@@ -95,6 +95,16 @@ function readBody(incoming: IncomingMessage): Promise<string> {
     incoming.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
     incoming.on('error', reject);
   });
+}
+
+/** A text body (an export) goes out under its own media type; everything else as JSON. */
+function writeResponse(outgoing: ServerResponse, response: HttpResponse): void {
+  if (response.contentType !== undefined && typeof response.body === 'string') {
+    outgoing.writeHead(response.status, { 'content-type': response.contentType });
+    outgoing.end(response.body);
+    return;
+  }
+  writeJson(outgoing, response.status, response.body);
 }
 
 function writeJson(outgoing: ServerResponse, status: number, body: unknown): void {

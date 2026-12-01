@@ -19,8 +19,8 @@ export interface PendingPaymentsJob extends ScheduledJob {
  * Reconciliation as a scheduled job (task C5, Z11): each run is one audited action of the system actor, in one unit of
  * work, so every attempt it settles, every ticket it marks paid, the "ticket paid" events and the one audit entry
  * commit together (Rule E). A run that settles nothing is refused inside the pipeline, so it leaves no entry and no
- * change. The request id names the due moment, so a run can be told apart in the log. The job is registered with the
- * scheduler once the team's scheduler lands; until then `main.ts` runs it on a plain timer.
+ * change. The request id names the due moment, so a run can be told apart in the log. The composition root registers
+ * the job with the scheduler (ADR-28), which runs it once per due time across every server copy.
  */
 export function createPendingPaymentsJob(payments: Payments, resources: UnitOfWorkResourcesFactory): PendingPaymentsJob {
   async function settle(dueAt: Date): Promise<number> {

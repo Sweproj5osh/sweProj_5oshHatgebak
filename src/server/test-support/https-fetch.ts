@@ -2,6 +2,8 @@ import { request } from 'node:https';
 
 export interface HttpsAnswer {
   readonly status: number;
+  /** The response headers, lower-cased, one value each; `headers.get('content-type')` as `fetch` offers it. */
+  readonly headers: { get(name: string): string | undefined };
   json(): Promise<unknown>;
   text(): Promise<string>;
 }
@@ -17,11 +19,16 @@ export function httpsFetch(url: string, init: { method?: string; headers?: Recor
       incoming.on('data', (chunk: Buffer) => chunks.push(chunk));
       incoming.on('end', () => {
         const text = Buffer.concat(chunks).toString('utf8');
-        resolve({ status: incoming.statusCode ?? 0, json: async () => JSON.parse(text) as unknown, text: async () => text });
+        const headers = { get: (name: string) => firstValue(incoming.headers[name.toLowerCase()]) };
+        resolve({ status: incoming.statusCode ?? 0, headers, json: async () => JSON.parse(text) as unknown, text: async () => text });
       });
       incoming.on('error', reject);
     });
     outgoing.on('error', reject);
     outgoing.end(init.body);
   });
+}
+
+function firstValue(header: string | string[] | undefined): string | undefined {
+  return Array.isArray(header) ? header[0] : header;
 }

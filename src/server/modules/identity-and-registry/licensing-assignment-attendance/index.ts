@@ -71,6 +71,16 @@ export interface LicenceStatus {
   applyApprovedStateChange(unitOfWork: ApprovalUnitOfWork, licenceId: LicenceId, to: LicenceState, approvalRequestId: ApprovalRequestId): Promise<Result<void, LicenceRefusal>>;
   /** Oldest first; empty for a licence nobody issued (no history is a valid answer). */
   history(licenceId: LicenceId): Promise<readonly LicenceStateChange[]>;
+  /** Every licence with its current state, oldest issue first, for the licence-expiry flag job (ADR-27). */
+  allLicences(): Promise<readonly IssuedLicence[]>;
+}
+
+/** One licence as the expiry job sees it: who holds it, when it was issued, where it stands. */
+export interface IssuedLicence {
+  readonly licenceId: LicenceId;
+  readonly attendantId: PersonId;
+  readonly issuedAt: string;
+  readonly state: LicenceState;
 }
 
 /**

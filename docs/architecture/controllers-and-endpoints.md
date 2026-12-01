@@ -6,7 +6,7 @@
   parameters), the roles, the read scope, the body schema, the audit redaction, the samples the audit-coverage check
   sends, and its `handle`.
 - **`handle` is the thin controller action.** It reads the already-validated input, calls the component's service
-  unchanged, and maps the answer to `respond(status, body)` or `refuse(status, message)`. No business rule lives in it
+  unchanged, and maps the answer to `respond(status, body)`, `refuse(status, message)` or, for a download, `respondText(status, text, contentType)`. No business rule lives in it
   beyond choosing the status for each refusal the service names.
 - **A controller is one file per REST resource**, inside the component that owns it: for example
   `parking-and-prices/ticketing/tickets-controller.ts` holds the ticket endpoints and

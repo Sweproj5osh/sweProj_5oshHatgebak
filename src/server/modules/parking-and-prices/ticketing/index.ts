@@ -22,7 +22,9 @@ import { createTicketPaymentStatusService } from './ticket-payment-status';
 import { createTicketOpeningService } from './ticket-opening';
 
 export { TableTicketStore } from './table-ticket-store';
-export type { TicketStore } from './ticket-store';
+export { RETIRED_DRIVER_REF, type TicketStore } from './ticket-store';
+export { TICKET_CLOSED_TOPIC, ticketClosedEvent } from './tickets-controller';
+export { CAIRO_TIME_ZONE, cairoCalendarMonth, type CalendarMonth } from './cairo-calendar';
 export { PLATE_UNAVAILABLE, TicketReadRefusal } from './ticket-reading';
 
 /** The reference of one car in the personal-data store. A ticket holds this, never the plate. */
@@ -70,6 +72,32 @@ export interface OpenTicketCommand {
   readonly carRef: CarReference;
   readonly siteId: SiteId;
   readonly entryCode: string;
+  /** Where the phone said it was at the scan, when the app sent it; never stored, only measured against the site (task B15). */
+  readonly scanLocation?: ScanLocation;
+}
+
+export interface ScanLocation {
+  readonly latitude: number;
+  readonly longitude: number;
+}
+
+/** A scan this far from the site's centre or farther is accepted and flagged for the inspector (task B15). Engineering default until the committee rules. */
+export const FAR_AWAY_SCAN_METERS = 1000;
+
+/**
+ * A flag on the inspector's list: a ticket opened by a scan far from its site. The flag keeps no coordinates, only the
+ * distance, and no person reference: the ticket it names resolves the driver, and retention retires that link (Z13).
+ */
+export interface FarAwayScanFlag {
+  readonly ticketId: TicketId;
+  readonly siteId: SiteId;
+  readonly distanceMeters: number;
+  readonly raisedAt: string;
+}
+
+/** Port: where the flags go; the composition root fills it (the signals component keeps them). Written in the opening's own unit of work. */
+export interface FarAwayScanFlags {
+  raise(tables: TableAccess, flag: FarAwayScanFlag): Promise<void>;
 }
 
 /**
@@ -155,6 +183,8 @@ export interface TicketingSites {
   verifyExitCode(code: string, siteId: SiteId): Promise<Result<SiteId, SiteCodeProblem>>;
   isOpenAt(siteId: SiteId, moment: Date): Promise<boolean>;
   capacityOf(siteId: SiteId): Promise<number | undefined>;
+  /** Metres from the site's centre to a point; undefined for an unknown site or an unreal point (task B15). */
+  distanceFromSite(siteId: SiteId, point: ScanLocation): Promise<number | undefined>;
 }
 
 export interface TicketOpeningDependencies {
@@ -163,6 +193,8 @@ export interface TicketOpeningDependencies {
   readonly carOwnership: CarOwnership;
   readonly store: TicketStore;
   readonly clock: Clock;
+  /** Where a far-away scan is flagged (task B15); absent, no flag is ever raised. */
+  readonly farAwayScans?: FarAwayScanFlags;
   /** Only tests replace this. */
   readonly newTicketId?: () => TicketId;
 }
@@ -261,6 +293,8 @@ export function createTicketPaymentStatus(dependencies: { readonly store: Ticket
 export interface TicketingDependencies {
   readonly carOwnership: CarOwnership;
   readonly clock: Clock;
+  /** Where a far-away scan is flagged (task B15). */
+  readonly farAwayScans?: FarAwayScanFlags;
   readonly fees: FeeCalculator;
   readonly plates: PlateLookup;
   readonly prices: PriceList;
@@ -270,8 +304,8 @@ export interface TicketingDependencies {
 
 /** The requests this module answers; the composition root calls this once and registers the result (P4). */
 export function operations(dependencies: TicketingDependencies): readonly Operation[] {
-  const { sites, clock, prices, fees, plates, carOwnership, tickets: store } = dependencies;
-  const opening = createTicketOpeningService({ sites, carOwnership, store, clock });
+  const { sites, clock, prices, fees, plates, carOwnership, tickets: store, farAwayScans } = dependencies;
+  const opening = createTicketOpeningService(farAwayScans === undefined ? { sites, carOwnership, store, clock } : { sites, carOwnership, store, clock, farAwayScans });
   const closing = createTicketClosingService({ sites, store, clock, prices, fees });
   const reading = createTicketReadingService({ store, plates, fees });
   const counts = createTicketCountsService({ sites, store });

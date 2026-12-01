@@ -12,7 +12,7 @@
 | F5 | one audit entry per successful write, none per failure or telemetry; personal reads logged | test | kept | accountability |
 | F6 | the application role cannot update or delete `audit_log`; the chain verifies | test | kept | append-only audit log |
 | F7 | the same request id twice gives the same answer and one change | test | kept | repeatable writes, Rule H |
-| F8 | static half: no import from must-stay-on into may-fail | static | dropped; the behavioural half (Z14) stays | an import boundary; the may-fail modules are type-only today |
+| F8 | static half: no import from must-stay-on into may-fail | static | dropped; the behavioural half (Z14, `src/server/http/fault-containment.test.ts`) stays | an import boundary; the may-fail modules are type-only today |
 | F9 | the suite passes with the assistant stopped | test | kept (planned, Z15) | assistant isolation |
 | F10 | no plate, phone or name column outside `personal_data` | static | kept | personal data stays in its store (Law 151, Rule F) |
 | F11 | no timestamp field in a body schema; calendar times only on committee operations | static | kept | no timestamp from a client |

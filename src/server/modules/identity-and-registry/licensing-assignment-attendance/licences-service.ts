@@ -10,6 +10,7 @@ import {
   type ApprovalVerifier,
   type LicenceRefusal,
   type LicenceState,
+  type IssuedLicence,
   type LicenceStateChangedEvent,
   type LicenceStatus,
 } from './index';
@@ -97,6 +98,18 @@ export class LicencesService implements LicenceStatus {
   /** Empty for a licence that does not exist: no history is a valid answer (P23 #10). */
   history(licenceId: LicenceId): Promise<readonly LicenceStateChangeRow[]> {
     return this.dependencies.licences.changesOf(this.database, licenceId);
+  }
+
+  async allLicences(): Promise<readonly IssuedLicence[]> {
+    const licences = await this.dependencies.licences.all(this.database);
+    return Promise.all(
+      licences.map(async (licence) => ({
+        licenceId: licence.licenceId,
+        attendantId: licence.attendantId,
+        issuedAt: licence.issuedAt,
+        state: await this.currentState(this.database, licence.licenceId),
+      })),
+    );
   }
 
   private get database(): TableAccess {

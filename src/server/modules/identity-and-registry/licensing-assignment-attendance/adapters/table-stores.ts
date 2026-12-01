@@ -87,6 +87,10 @@ export class TableLicencesStore implements LicencesStore {
     return (await tables.list<LicenceRow>(LICENCES_TABLE)).find((licence) => licence.attendantId === attendantId);
   }
 
+  all(tables: TableAccess): Promise<readonly LicenceRow[]> {
+    return tables.list<LicenceRow>(LICENCES_TABLE);
+  }
+
   async appendChange(tables: TableAccess, change: LicenceStateChangeRow): Promise<void> {
     await appendSequenced(tables, LICENCE_STATE_CHANGES_TABLE, change);
   }

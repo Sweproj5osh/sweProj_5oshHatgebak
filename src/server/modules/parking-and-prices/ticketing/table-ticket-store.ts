@@ -5,7 +5,7 @@ import type { TableAccess } from '../../../shared/unit-of-work';
 import type { Ticket } from './index';
 import { cairoCalendarMonth } from './cairo-calendar';
 import { ALLOWED_PAYMENT_CHANGES } from './ticket-payment-status';
-import type { CloseRequest, OpenRequest, PaymentStatusRefusal, PaymentStatusRequest, StoreRefusal, TicketStore } from './ticket-store';
+import { RETIRED_DRIVER_REF, type CloseRequest, type OpenRequest, type PaymentStatusRefusal, type PaymentStatusRequest, type StoreRefusal, type TicketStore } from './ticket-store';
 
 /** The module's two tables: the tickets by id, and the request keys already answered, each naming its ticket. */
 export const TICKETS_TABLE = 'ticketing_tickets';
@@ -74,6 +74,22 @@ export class TableTicketStore implements TicketStore {
     return tickets.filter((ticket) => ticket.state === 'open' && ticket.siteId === siteId);
   }
 
+  async listOpen(tables: TableAccess): Promise<readonly Ticket[]> {
+    const tickets = await tables.list<Ticket>(TICKETS_TABLE);
+    return tickets.filter((ticket) => ticket.state === 'open');
+  }
+
+  cutDriverLinksClosedBefore(tables: TableAccess, before: Date): Promise<readonly TicketId[]> {
+    return this.oneStepAtATime.run(async () => {
+      const tickets = await tables.list<Ticket>(TICKETS_TABLE);
+      const due = tickets.filter((ticket) => ticket.state === 'closed' && ticket.driverRef !== RETIRED_DRIVER_REF && closedBefore(ticket, before));
+      for (const ticket of due) {
+        await tables.replace(TICKETS_TABLE, ticket.ticketId, { ...ticket, driverRef: RETIRED_DRIVER_REF });
+      }
+      return due.map((ticket) => ticket.ticketId);
+    });
+  }
+
   async listClosedAt(tables: TableAccess, siteId: SiteId, from: Date, to: Date): Promise<readonly Ticket[]> {
     const tickets = await tables.list<Ticket>(TICKETS_TABLE);
     return tickets
@@ -131,6 +147,10 @@ export class TableTicketStore implements TicketStore {
 function closedWithin(ticket: Ticket, from: Date, to: Date): boolean {
   const closedAt = Date.parse(ticket.closedAt ?? '');
   return closedAt >= from.getTime() && closedAt < to.getTime();
+}
+
+function closedBefore(ticket: Ticket, before: Date): boolean {
+  return Date.parse(ticket.closedAt ?? '') < before.getTime();
 }
 
 function openTicketsAt(tickets: readonly Ticket[], siteId: SiteId): number {
