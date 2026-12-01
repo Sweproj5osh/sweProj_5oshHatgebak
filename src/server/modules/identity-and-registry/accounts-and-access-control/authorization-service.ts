@@ -8,6 +8,7 @@ import type {
   Authorization,
   BindSessionRefusal,
   LicenceLiveState,
+  PersonPost,
   Scope,
   SiteLocator,
 } from './index';
@@ -88,6 +89,20 @@ export class AuthorizationService implements Authorization, AccessFacts {
     return (await this.dependencies.accessFacts.factsOf(this.database, personId)).boundSiteId;
   }
 
+  async postOf(personId: PersonId): Promise<PersonPost | undefined> {
+    const person = await this.dependencies.people.find(this.database, personId);
+    if (person === undefined) {
+      return undefined;
+    }
+    const facts = await this.dependencies.accessFacts.factsOf(this.database, personId);
+    return { role: person.role, place: placeOfPost(person.role, facts) };
+  }
+
+  async activeChairs(): Promise<readonly PersonId[]> {
+    const chairs = await this.dependencies.people.withRole(this.database, 'chair');
+    return chairs.filter((chair) => !chair.erased && chair.status === 'active').map((chair) => chair.personId);
+  }
+
   async recordLicenceState(transaction: TableAccess, attendantId: PersonId, state: LicenceLiveState): Promise<void> {
     await this.dependencies.accessFacts.update(transaction, attendantId, (current) => {
       const updated = { ...current, licenceState: state };
@@ -157,6 +172,20 @@ function liveStatusOf(person: Person, facts: AccessFactsRow): AccountStatus {
       return 'revoked';
     default:
       return 'suspended';
+  }
+}
+
+/** The one place a role's post names; the Chair and a driver have none. */
+function placeOfPost(role: Role, facts: AccessFactsRow): Scope {
+  switch (role) {
+    case 'attendant':
+      return optional({ siteId: facts.attendantSiteId });
+    case 'inspector':
+      return optional({ zoneId: facts.inspectorZoneId });
+    case 'member':
+      return optional({ districtId: facts.memberDistrictId });
+    default:
+      return {};
   }
 }
 

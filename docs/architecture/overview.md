@@ -18,7 +18,7 @@
 | `src/server/modules/identity-and-registry/` | Area 2: `accounts-and-access-control/`, `sites-and-areas/`, `licensing-assignment-attendance/` | Lino (Teammate A) |
 | `src/server/modules/parking-and-prices/` | Area 3: `ticketing/`, `committee-prices/` (pure, F1) | Karim (Teammate B) |
 | `src/server/modules/money-and-governance/` | Area 4: `payments/`, `cash-custody.ts`, `approvals/`, `waivers/`, `disputes/`, `committee-lists/`, `money-check-dashboard/` (Zeyad's slice, ADR-27) | Amina (Teammate C) |
-| `src/server/modules/messages-and-complaints/` | Area 5: `notifications.ts`, `evidence.ts`, `complaints-inspections-ratings.ts` | Mahi (Teammate D) |
+| `src/server/modules/messages-and-complaints/` | Area 5: notifications, photo evidence, misconduct reports, ratings, and the staff side: complaints, inspections, road blocks, mismatch reports (ADR-29, ADR-32) | Mahi (Teammate D); built per the work plan (ADR-27) |
 | `src/apps/shared-client/` | The HTTP client library the apps and the server-side tests share (`committee/` and `inspector/` are Zeyad's slice) | Mahi (Teammate D) |
 | `src/apps/test-support/` | Test-only client fakes | Mahi (Teammate D) |
 | `src/apps/mobile/` | The one Expo app for every role (`docs/setup/mobile-app.md`) | Mahi (Teammate D) |

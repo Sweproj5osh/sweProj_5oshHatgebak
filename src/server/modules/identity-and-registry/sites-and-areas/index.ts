@@ -7,12 +7,13 @@ import type { DistrictId, PersonId, SiteId, ZoneId } from '../../../shared/ident
 import type { Result } from '../../../shared/result';
 import type { TableAccess } from '../../../shared/unit-of-work';
 import type { Authorization, SiteLocator } from '../accounts-and-access-control/index';
-import { TableCapacityStore, TablePlacesStore, TableSiteCalendarStore } from './adapters/table-stores';
+import { TableCapacityStore, TablePlacesStore, TableRoadBlockStore, TableSiteCalendarStore } from './adapters/table-stores';
 import { SiteCodeSigner } from './domain/site-code-signer';
 import { PlacesLocator } from './places-locator';
-import type { CapacityStore, PlacesStore, SiteCalendarStore } from './ports';
+import type { CapacityStore, PlacesStore, RoadBlockStore, SiteCalendarStore } from './ports';
 import { SiteCodesService } from './site-codes-service';
 import { SiteRegistryService } from './site-registry-service';
+export { ROAD_BLOCKED } from './domain/site-calendar';
 
 export interface GeoPoint {
   readonly latitude: number;
@@ -112,6 +113,17 @@ export interface SiteStatus {
   readonly reason: string;
 }
 
+/**
+ * A road block an inspector confirmed (task D14): the site takes no new ticket until the block is cleared. A parked car
+ * still leaves, and a declared free period stays free (ADR-32).
+ */
+export interface RoadBlock {
+  readonly siteId: SiteId;
+  /** The confirmed report that placed the block, kept by Messages & Complaints. */
+  readonly reportId: string;
+  readonly blockedSince: string;
+}
+
 /** One site and where it sits, for lists across the governorate (the money-check dashboard, ADR-27). */
 export interface SiteSummary {
   readonly siteId: SiteId;
@@ -176,6 +188,14 @@ export interface SiteRegistry extends SiteCodes, SiteLocator {
   /** The current number of spaces; ticketing computes free spaces from this and its open tickets. */
   capacityOf(siteId: SiteId): Promise<number | undefined>;
   locateSite(siteId: SiteId): Promise<{ readonly zoneId: ZoneId; readonly districtId: DistrictId } | undefined>;
+  /**
+   * Blocks the site from the confirming request's unit of work (ADR-13), the time from the server clock. The caller has
+   * checked the confirmer's scope; one block per site at a time.
+   */
+  markRoadBlocked(transaction: TableAccess, siteId: SiteId, reportId: string): Promise<Result<RoadBlock, 'site already blocked'>>;
+  /** Lifts the block the report placed, in the clearing request's unit of work; a block placed by another report stays. */
+  clearRoadBlock(transaction: TableAccess, siteId: SiteId, reportId: string): Promise<void>;
+  roadBlockOf(tables: TableAccess, siteId: SiteId): Promise<RoadBlock | undefined>;
 }
 
 /** The environment variable holding the secret that signs site codes (a name only; the value never enters the code). */
@@ -209,6 +229,7 @@ export interface SitesAndAreasStores {
   readonly places: PlacesStore;
   readonly capacity: CapacityStore;
   readonly calendar: SiteCalendarStore;
+  readonly roadBlocks: RoadBlockStore;
 }
 
 export interface SitesAndAreasDependencies {
@@ -230,6 +251,7 @@ export function createSiteRegistry(dependencies: SitesAndAreasDependencies): Sit
     places: stores.places,
     capacity: stores.capacity,
     calendar: stores.calendar,
+    roadBlocks: stores.roadBlocks,
     authorization,
     codes: new SiteCodesService(new SiteCodeSigner(siteCodeSecret)),
     freeSpaces,
@@ -248,7 +270,7 @@ export function createSiteLocator(database: TableAccess, stores: SitesAndAreasSt
 
 /** The stores over the shared TableAccess (ADR-13): served by the PostgreSQL adapter (ADR-21). */
 export function createSitesStores(): SitesAndAreasStores {
-  return { places: new TablePlacesStore(), capacity: new TableCapacityStore(), calendar: new TableSiteCalendarStore() };
+  return { places: new TablePlacesStore(), capacity: new TableCapacityStore(), calendar: new TableSiteCalendarStore(), roadBlocks: new TableRoadBlockStore() };
 }
 
 /** The operations this module registers with the entry point; the composition root calls this once (P4). */

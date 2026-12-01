@@ -4,15 +4,17 @@ import type { DistrictId, PersonId, PhotoId, SiteId, TicketId } from '../../shar
 import { fail, succeed, type Result } from '../../shared/result';
 import type { TableAccess } from '../../shared/unit-of-work';
 import type { TicketStore } from '../parking-and-prices/ticketing/index';
+import type { CaseHandling } from './case-handling';
 import type { PhotoEvidence } from './photos';
 import { MISCONDUCT_REPORTS_TABLE } from './tables';
 
 /**
  * A driver's misconduct report (FR2.11, SR21): filed from the ticket screen in one action, about the attendant on duty
  * at the ticket's site, with a photo. The report is routed to the district the site lies in, where the committee member
- * sees reports per site (FR2.12; the assignment to an inspector and the decision are the complaints desk's, task D13).
+ * sees reports per site (FR2.12). The complaints desk handles it like a staff complaint: assigned, escalated and decided
+ * on the report itself (task D13, `complaints.ts`).
  */
-export interface MisconductReport {
+export interface MisconductReport extends CaseHandling {
   readonly reportId: string;
   readonly ticketId: TicketId;
   readonly siteId: SiteId;
@@ -21,7 +23,6 @@ export interface MisconductReport {
   readonly text: string;
   readonly photoId?: PhotoId;
   readonly filedAt: string;
-  readonly state: 'filed';
 }
 
 export type MisconductReportRefusal = 'unknown ticket' | 'text required' | 'unknown photo';

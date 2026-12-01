@@ -24,6 +24,8 @@ export interface SpecialEvent {
 
 export const NO_HOURS_DECLARED = 'no opening hours declared';
 export const OUTSIDE_OPENING_HOURS = 'outside opening hours';
+/** The reason a site under a confirmed road block gives for being closed (ADR-32). */
+export const ROAD_BLOCKED = 'closed: road blocked';
 
 /** The weekly hours that mean "always open": midnight to midnight on each of the seven weekdays. */
 export const ALWAYS_OPEN: readonly OpeningPeriod[] = WEEKDAYS.map((_day, weekday) => ({ weekday, opensMinute: 0, closesMinute: MINUTES_PER_DAY }));

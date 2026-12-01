@@ -1,8 +1,8 @@
 import type { DistrictId, SiteId, ZoneId } from '../../../../shared/identifiers';
 import type { Row, TableAccess } from '../../../../shared/unit-of-work';
-import type { GeoPoint, OpeningPeriod } from '../index';
+import type { GeoPoint, OpeningPeriod, RoadBlock } from '../index';
 import type { District, Site, Zone } from '../domain/places';
-import type { CapacityChangeRow, CapacityStore, PlacesStore, SiteCalendarStore, SpecialEventRow } from '../ports';
+import type { CapacityChangeRow, CapacityStore, PlacesStore, RoadBlockStore, SiteCalendarStore, SpecialEventRow } from '../ports';
 
 /**
  * This module's stores over the shared TableAccess (ADR-13), served by the PostgreSQL adapter (ADR-21) in the server
@@ -14,6 +14,7 @@ export const SITES_TABLE = 'sites_and_areas.sites';
 export const CAPACITY_CHANGES_TABLE = 'sites_and_areas.capacity_changes';
 export const OPENING_HOURS_TABLE = 'sites_and_areas.opening_hours';
 export const SPECIAL_EVENTS_TABLE = 'sites_and_areas.special_events';
+export const ROAD_BLOCKS_TABLE = 'sites_and_areas.road_blocks';
 
 export class TablePlacesStore implements PlacesStore {
   async addDistrict(tables: TableAccess, district: District): Promise<void> {
@@ -102,6 +103,20 @@ export class TableSiteCalendarStore implements SiteCalendarStore {
 
   async eventsOf(tables: TableAccess, siteId: SiteId): Promise<readonly SpecialEventRow[]> {
     return (await tables.list<SpecialEventRow>(SPECIAL_EVENTS_TABLE)).filter((event) => event.siteId === siteId);
+  }
+}
+
+export class TableRoadBlockStore implements RoadBlockStore {
+  blockOf(tables: TableAccess, siteId: SiteId): Promise<RoadBlock | undefined> {
+    return tables.read<RoadBlock>(ROAD_BLOCKS_TABLE, siteId);
+  }
+
+  async add(tables: TableAccess, block: RoadBlock): Promise<void> {
+    await tables.insert(ROAD_BLOCKS_TABLE, block.siteId, block);
+  }
+
+  async remove(tables: TableAccess, siteId: SiteId): Promise<void> {
+    await tables.remove(ROAD_BLOCKS_TABLE, siteId);
   }
 }
 

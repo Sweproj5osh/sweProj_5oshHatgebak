@@ -140,6 +140,17 @@ what the branch does today so the decision can be checked against running code, 
     join the transaction.
     Decided: accepted until Lino's ADR-13 fix lands.
 
+## Open after the staff side of Messages & Complaints (ADR-32, 1 December 2026)
+
+- [ ] Accept or change ADR-32. The SRS text for mismatch reports, SR9 and SR11 was not available; the record says what
+      was built instead, and what goes if a decision is rejected.
+- [ ] Accept or reject ADR-30 (Karim's unpaid-ticket block, waiver review and disputes); its code is already on main.
+- [ ] The language-model provider's decision record, before any AI Assistant work (tasks D17 to D20); and whether "AI
+      features" also means the SRS's availability prediction and voice assistant (`docs/team/WORK_PLAN.md`).
+- [ ] A photo store (a provider, ADR-11) before the "save the report, upload the photo later" path of task D12; photos
+      stay in the database until then.
+- [ ] How a resident's 0 EGP ticket shows: it stays "unpaid" today (`docs/demo/DEMO.md`).
+
 ## Pending sign-in work
 
 - [ ] Agree on no-cost delivery for real one-time sign-in codes. The server currently records codes in memory.

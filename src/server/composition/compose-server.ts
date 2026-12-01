@@ -33,7 +33,7 @@ import { createOutboxDeliveryJob } from '../modules/foundation/jobs/outbox-deliv
 import { createRetentionJob } from '../modules/foundation/jobs/retention-job';
 import { createStaleTicketJob } from '../modules/foundation/jobs/stale-ticket-job';
 import { createScheduler, type JobRunReport, type ScheduledJob, type Scheduler } from '../modules/foundation/scheduler/index';
-import { createFarAwayScanFlags, operations as signalsOperations, signalJobs, type AttendantPlace } from '../modules/foundation/signals/index';
+import { createFarAwayScanFlags, createRefusedScanCounter, operations as signalsOperations, signalJobs, type AttendantPlace } from '../modules/foundation/signals/index';
 import { createFeeCalculator, createPriceList, type FeeCalculator, type PriceList, type PriceListOptions } from '../modules/parking-and-prices/committee-prices/index';
 import {
   createLicensingAssignmentAttendance,
@@ -56,6 +56,7 @@ import {
   operations as ticketingOperations,
   type CarOwnership,
   type FarAwayScanFlags,
+  type RefusedScans,
   type PlateLookup,
   type TicketStore,
   type TicketingSites,
@@ -98,11 +99,13 @@ export interface ModuleDependencies {
   readonly clock: Clock;
   /** Where ticketing flags a scan far from its site (task B15); the signals component keeps and serves the flags. */
   readonly farAwayScans: FarAwayScanFlags;
+  /** Where ticketing counts a refused driver scan (SR9, ADR-32); the signals component keeps and serves the count. */
+  readonly refusedScans: RefusedScans;
   /** Ticketing asks this for every fee and never computes one (Rule C). */
   readonly fees: FeeCalculator;
   /** Lino's licensing, assignment and attendance module as composed (Area 2). */
   readonly licensing: LicensingAssignmentAttendance;
-  /** Messages & Complaints as composed: the driver's misconduct reports, ratings, photos and notifications (the driver app of the work plan, ADR-27). */
+  /** Messages & Complaints as composed: reports, complaints, inspections, road blocks, mismatches, ratings, photos and notifications (ADR-27, ADR-29, ADR-32). */
   readonly messages: MessagesAndComplaints;
   /** The money check over the committed tables (tasks C16, C17; Zeyad's slice), read by its own operations and the exports. */
   readonly moneyCheck: MoneyCheck;
@@ -146,7 +149,7 @@ export function composeRegistry(dependencies: ModuleDependencies, additionalOper
     ...moneyCheckOperations(dependencies),
     ...paymentsOperations(dependencies),
     ...priceHistoryOperations(dependencies),
-    ...signalsOperations({ siteRegistry: dependencies.siteRegistry }),
+    ...signalsOperations({ siteRegistry: dependencies.siteRegistry, tickets: dependencies.tickets, clock: dependencies.clock }),
     ...sitesOperations(dependencies),
     ...ticketingOperations(dependencies),
     ...waiversOperations(dependencies),
@@ -421,12 +424,16 @@ function moduleDependenciesFor(
     carOwnership: ports.carOwnership,
     cashCustody,
     farAwayScans: createFarAwayScanFlags(),
+    refusedScans: createRefusedScanCounter({ database, siteRegistry: area2.siteRegistry, clock: foundation.clock }),
     fees: createFeeCalculator(),
     licensing: area2.licensing,
     messages: createMessagesAndComplaints({
       database,
       tickets,
       districtOfSite: async (siteId) => (await area2.siteRegistry.locateSite(siteId))?.districtId,
+      authorization: area2.accounts.authorization,
+      sites: area2.siteRegistry,
+      cars: area2.accounts.personalData,
       delivery: messageDeliveries,
       clock: foundation.clock,
     }),

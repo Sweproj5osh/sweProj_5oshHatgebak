@@ -1,16 +1,20 @@
-import { useState } from 'react';
-import { staffError } from '@5osh-hatgebak/shared-client/staff/staff-client';
+import { randomUUID } from 'expo-crypto';
+import { fetchHandle } from '@5osh-hatgebak/shared-client/fetch-handle';
+import { createStaffClient, staffError, type MismatchSeen, type RoadBlockLine, type StaffClient } from '@5osh-hatgebak/shared-client/staff/staff-client';
+import { useMemo, useRef, useState } from 'react';
+import { Text, TextInput, View } from 'react-native';
+import { Button, styles } from '../../controls';
 import type { ScreenProps } from '../../registry';
 import { Button, Choices, Empty, Field, labeller, Notice, Page, Panel, Text, useRun } from '../../ui';
 import { staffClient } from './staff-session';
 
-type Kind = 'complaint' | 'inspection' | 'road-block';
+type Page = 'complaint' | 'inspection' | 'road-block' | 'mismatch';
 
 /**
- * Staff reports (the team work plan): a complaint about a person, an inspection report for a site, and the confirmation
- * or rejection of a road-block report. The screens collect and display only (Rule A); who may complain about whom, and
- * what happens to a report, is the server's decision. The routes are the contract expected from the messages-and-
- * complaints slice; until its operations land, the server answers 404 and the screen says the action is unavailable.
+ * Staff reports (the team work plan, ADR-32): a complaint about a person, an inspection report for a site, a road block
+ * reported, listed, confirmed, rejected or cleared, and a mismatch between the street and the server's open tickets.
+ * The screens collect and display only (Rule A); who may complain about whom, and what happens to a report, is the
+ * server's decision, shown as the server said it.
  */
 export function StaffReports({ token, language }: ScreenProps) {
   const client = staffClient(token);
@@ -23,6 +27,45 @@ export function StaffReports({ token, language }: ScreenProps) {
   const [findings, setFindings] = useState('');
   const [reportId, setReportId] = useState('');
   const [reason, setReason] = useState('');
+  const [blockText, setBlockText] = useState('');
+  const [zoneId, setZoneId] = useState('');
+  const [blocks, setBlocks] = useState<readonly RoadBlockLine[]>();
+  const [mismatchKind, setMismatchKind] = useState<MismatchSeen['kind']>('car without ticket');
+  const [seen, setSeen] = useState('');
+  const [mismatchNote, setMismatchNote] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const working = useRef(false);
+
+  async function run(action: () => Promise<void>) {
+    if (working.current) return;
+    working.current = true;
+    setBusy(true);
+    setNotice('');
+    try {
+      await action();
+    } catch (error) {
+      setNotice(staffError(error));
+    } finally {
+      working.current = false;
+      setBusy(false);
+    }
+  }
+
+  const fields = (name: string, value: string, change: (text: string) => void, lines = 1) => (
+    <View>
+      <Text>{name}</Text>
+      <TextInput accessibilityLabel={name} style={styles.input} autoCorrect={false} multiline={lines > 1} numberOfLines={lines} value={value} onChangeText={change} editable={!busy} />
+    </View>
+  );
+  const action = (name: string, work: () => Promise<void>, disabled = false) => <Button label={name} disabled={busy || disabled} onPress={() => void run(work)} />;
+  const navigation: { page: Page; title: string }[] = [
+    { page: 'complaint', title: label('Complaint', 'شكوى') },
+    { page: 'inspection', title: label('Inspection report', 'تقرير تفتيش') },
+    { page: 'road-block', title: label('Road block', 'إغلاق طريق') },
+    { page: 'mismatch', title: label('Mismatch', 'عدم تطابق') },
+  ];
+  const listBlocks = async () => setBlocks(await client.roadBlockReports(zoneId.trim() ? { zoneId: zoneId.trim() } : { siteId: siteId.trim() }));
   const sent = label('Sent to the server.', 'تم الإرسال إلى الخادم.');
 
   if (!client) return <Page><Empty icon="lan-disconnect" title="Server address required." /></Page>;
@@ -60,10 +103,24 @@ export function StaffReports({ token, language }: ScreenProps) {
         </Panel>
       )}
 
-      {kind === 'road-block' && (
-        <Panel>
-          <Field label={label('Road-block report reference', 'معرف بلاغ إغلاق الطريق')} value={reportId} onChangeText={setReportId} editable={!busy} />
-          <Button icon="check" busy={busy} disabled={!reportId.trim()} label={label('Confirm the block', 'أكد الإغلاق')} onPress={() => void run(async () => {
+      {page === 'road-block' && (
+        <>
+          <Text>{label('Report a blocked road at your site (attendant) or in your zone (inspector).', 'أبلغ عن طريق مغلق عند موقفك (السايس) أو في منطقتك (المفتش).')}</Text>
+          {fields(label('Site reference', 'معرف الموقف'), siteId, setSiteId)}
+          {fields(label('What blocks the road', 'ما الذي يغلق الطريق'), blockText, setBlockText, 3)}
+          {action(label('Report the road block', 'أبلغ عن الإغلاق'), async () => {
+            setReportId(await client.reportRoadBlock(siteId.trim(), blockText.trim()));
+            setBlockText('');
+            setNotice(sent);
+          }, !siteId.trim() || !blockText.trim())}
+          {fields(label('Zone reference (inspector, optional)', 'معرف المنطقة (للمفتش، اختياري)'), zoneId, setZoneId)}
+          {action(label('Show road-block reports', 'اعرض بلاغات الإغلاق'), listBlocks, !siteId.trim() && !zoneId.trim())}
+          {blocks?.length === 0 && <Text>{label('No reports here.', 'لا توجد بلاغات هنا.')}</Text>}
+          {blocks?.map((block) => (
+            <Button key={block.reportId} label={`${block.reportId} · ${block.siteId} · ${block.state} · ${block.text}`} disabled={busy} onPress={() => setReportId(block.reportId)} />
+          ))}
+          {fields(label('Road-block report reference', 'معرف بلاغ إغلاق الطريق'), reportId, setReportId)}
+          {action(label('Confirm the block', 'أكد الإغلاق'), async () => {
             await client.confirmRoadBlock(reportId.trim());
             return sent;
           })} />
@@ -71,9 +128,32 @@ export function StaffReports({ token, language }: ScreenProps) {
           <Button kind="secondary" icon="close" disabled={busy || !reportId.trim() || !reason.trim()} label={label('Reject the report', 'ارفض البلاغ')} onPress={() => void run(async () => {
             await client.rejectRoadBlock(reportId.trim(), reason.trim());
             setReason('');
-            return sent;
-          })} />
-        </Panel>
+            setNotice(sent);
+          }, !reportId.trim() || !reason.trim())}
+          {action(label('The road is open again: clear the block', 'الطريق مفتوح: ارفع الإغلاق'), async () => {
+            await client.clearRoadBlock(reportId.trim(), reason.trim());
+            setReason('');
+            setNotice(sent);
+          }, !reportId.trim() || !reason.trim())}
+        </>
+      )}
+
+      {page === 'mismatch' && (
+        <>
+          <Text>{label('What you see on the street against the server\'s open tickets; the server decides whether it is a mismatch.', 'ما تراه في الشارع مقابل التذاكر المفتوحة؛ الخادم يقرر إن كان عدم تطابق.')}</Text>
+          {fields(label('Site reference', 'معرف الموقف'), siteId, setSiteId)}
+          <Button label={`${mismatchKind === 'car without ticket' ? '✓ ' : ''}${label('A car with no ticket', 'سيارة بلا تذكرة')}`} disabled={busy} onPress={() => setMismatchKind('car without ticket')} />
+          <Button label={`${mismatchKind === 'ticket without car' ? '✓ ' : ''}${label('A ticket with no car', 'تذكرة بلا سيارة')}`} disabled={busy} onPress={() => setMismatchKind('ticket without car')} />
+          {fields(mismatchKind === 'car without ticket' ? label('Plate', 'اللوحة') : label('Ticket reference', 'معرف التذكرة'), seen, setSeen)}
+          {fields(label('Note (optional)', 'ملاحظة (اختياري)'), mismatchNote, setMismatchNote, 3)}
+          {action(label('Report the mismatch', 'أبلغ عن عدم التطابق'), async () => {
+            const what: MismatchSeen = mismatchKind === 'car without ticket' ? { kind: mismatchKind, plate: seen.trim() } : { kind: mismatchKind, ticketId: seen.trim() };
+            await client.reportMismatch(siteId.trim(), what, mismatchNote);
+            setSeen('');
+            setMismatchNote('');
+            setNotice(sent);
+          }, !siteId.trim() || !seen.trim())}
+        </>
       )}
     </Page>
   );

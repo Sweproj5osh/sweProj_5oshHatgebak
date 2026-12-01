@@ -152,6 +152,15 @@ export interface Attendance {
   /** A reading from the phone during a shift (P7): only its distance from the site is kept. At most one flag per shift. */
   recordLocationPoint(attendantId: PersonId, point: GeoPoint): Promise<Result<{ flagRaised: boolean }, LocationRefusal>>;
   offSiteFlags(actor: PersonId, zoneId: ZoneId): Promise<Result<readonly OffSiteFlag[], 'not allowed here'>>;
+  /** Every shift the attendant clocked in for, oldest first; an open shift has no clock-out (the rating average, task D15). */
+  shiftsOf(attendantId: PersonId): Promise<readonly Shift[]>;
+}
+
+/** One clock-in at a site, closed by its clock-out; both times from the server clock (Rule I). */
+export interface Shift {
+  readonly siteId: SiteId;
+  readonly clockedInAt: string;
+  readonly clockedOutAt?: string;
 }
 
 /** The off-site rule's numbers (P11): readings beyond the radius for at least the minutes, unbroken, raise the flag. */

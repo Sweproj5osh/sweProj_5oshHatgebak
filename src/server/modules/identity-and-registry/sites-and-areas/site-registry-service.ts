@@ -14,6 +14,7 @@ import type {
   OpeningPeriod,
   PlaceRefusal,
   PriceSource,
+  RoadBlock,
   SiteCodeRefusal,
   SiteDetails,
   SiteRegistry,
@@ -23,10 +24,10 @@ import type {
 } from './index';
 import { distanceInMeters, isRealPoint, MAXIMUM_RADIUS_METERS } from './domain/nearby';
 import { centreOf, validCapacity, validLabel, validOutline, validReason } from './domain/places';
-import { statusAt, validEventPeriod, validWeeklyHours } from './domain/site-calendar';
+import { ROAD_BLOCKED, statusAt, validEventPeriod, validWeeklyHours } from './domain/site-calendar';
 import { bandFor } from './free-space-bands';
 import { PlacesLocator } from './places-locator';
-import type { CapacityStore, PlacesStore, SiteCalendarStore } from './ports';
+import type { CapacityStore, PlacesStore, RoadBlockStore, SiteCalendarStore } from './ports';
 import type { SiteCodesService } from './site-codes-service';
 
 export interface SiteRegistryDependencies {
@@ -35,6 +36,7 @@ export interface SiteRegistryDependencies {
   readonly places: PlacesStore;
   readonly capacity: CapacityStore;
   readonly calendar: SiteCalendarStore;
+  readonly roadBlocks: RoadBlockStore;
   readonly authorization: Authorization;
   readonly codes: SiteCodesService;
   readonly freeSpaces: FreeSpaceSource;
@@ -236,11 +238,33 @@ export class SiteRegistryService implements SiteRegistry {
     if ((await this.dependencies.places.site(this.database, siteId)) === undefined) {
       return undefined;
     }
-    const [weeklyHours, events] = await Promise.all([
+    const [weeklyHours, events, block] = await Promise.all([
       this.dependencies.calendar.weeklyHours(this.database, siteId),
       this.dependencies.calendar.eventsOf(this.database, siteId),
+      this.dependencies.roadBlocks.blockOf(this.database, siteId),
     ]);
-    return statusAt(moment, weeklyHours, events);
+    const status = statusAt(moment, weeklyHours, events);
+    // A road block stops new tickets; it never takes a declared free period away from a car already parked (ADR-32).
+    return block === undefined ? status : { ...status, open: false, reason: ROAD_BLOCKED };
+  }
+
+  async markRoadBlocked(transaction: TableAccess, siteId: SiteId, reportId: string): Promise<Result<RoadBlock, 'site already blocked'>> {
+    if ((await this.dependencies.roadBlocks.blockOf(transaction, siteId)) !== undefined) {
+      return fail('site already blocked');
+    }
+    const block: RoadBlock = { siteId, reportId, blockedSince: this.now() };
+    await this.dependencies.roadBlocks.add(transaction, block);
+    return succeed(block);
+  }
+
+  async clearRoadBlock(transaction: TableAccess, siteId: SiteId, reportId: string): Promise<void> {
+    if ((await this.dependencies.roadBlocks.blockOf(transaction, siteId))?.reportId === reportId) {
+      await this.dependencies.roadBlocks.remove(transaction, siteId);
+    }
+  }
+
+  roadBlockOf(tables: TableAccess, siteId: SiteId): Promise<RoadBlock | undefined> {
+    return this.dependencies.roadBlocks.blockOf(tables, siteId);
   }
 
   async distanceFromSite(siteId: SiteId, point: GeoPoint): Promise<number | undefined> {

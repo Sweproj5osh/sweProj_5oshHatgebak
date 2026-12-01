@@ -1,4 +1,4 @@
-import type { PersonId, SiteId } from '../../../../shared/identifiers';
+import type { PersonId, Role, SiteId } from '../../../../shared/identifiers';
 import type { Row, TableAccess } from '../../../../shared/unit-of-work';
 import type { AccountStatus, CarRef } from '../index';
 import type { PasswordHash } from '../domain/password';
@@ -45,6 +45,10 @@ export class TablePeopleStore implements PeopleStore {
 
   async markErased(tables: TableAccess, personId: PersonId): Promise<void> {
     await tables.replace(PEOPLE_TABLE, personId, { ...(await this.existing(tables, personId)), erased: true });
+  }
+
+  async withRole(tables: TableAccess, role: Role): Promise<readonly Person[]> {
+    return (await tables.list<Person>(PEOPLE_TABLE)).filter((person) => person.role === role);
   }
 
   private async existing(tables: TableAccess, personId: PersonId): Promise<Person> {
