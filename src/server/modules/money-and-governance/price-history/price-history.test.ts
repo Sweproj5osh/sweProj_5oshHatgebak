@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { FixedClock } from '../../../shared/clock';
 import { createPriceList, type PriceVersion } from '../../parking-and-prices/committee-prices/index';
 import { composeTestApplication } from '../../../test-support/compose-test-application';
+import { freshTestDatabase } from '../../../test-support/postgres-test-database';
 import { readRequest, TEST_TOKEN_SECRET, tokenFor } from '../../../test-support/test-helpers';
 import type { PriceHistory } from './index';
 
@@ -18,7 +19,7 @@ let lookupMilliseconds = Number.NaN;
 
 async function setUp() {
   const clock = new FixedClock(new Date('2026-11-06T10:05:00Z'));
-  const prices = createPriceList({ isApproved: () => true });
+  const prices = createPriceList({ isApproved: () => true, tables: freshTestDatabase() });
   for (const version of [NOVEMBER, OCTOBER, DECEMBER]) {
     const outcome = await prices.applyApprovedVersion(version, `approval-${version.versionId}`);
     expect(outcome.applied).toBe(true);

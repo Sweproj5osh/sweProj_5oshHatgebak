@@ -15,6 +15,7 @@ import {
 } from '../modules/identity-and-registry/accounts-and-access-control/index';
 import { createHashChainedAuditTrail, operations as auditLogOperations, type AuditTrail } from '../modules/foundation/audit-log/index';
 import { operations as exportsOperations } from '../modules/foundation/exports/index';
+import { createApprovals, operations as approvalsOperations, priceChangeOf, type Approvals, type ApprovalsDependencies } from '../modules/money-and-governance/approvals/index';
 import { createCashCustody, operations as cashCustodyOperations, type CashCustody } from '../modules/money-and-governance/cash-custody/index';
 import {
   createFakePaymentGateway,
@@ -81,6 +82,8 @@ import type { UnitOfWorkResourcesFactory } from '../http/unit-of-work-resources'
 export interface ModuleDependencies {
   /** Lino's accounts and access control module as composed (Area 2). */
   readonly accounts: AccountsAndAccessControl;
+  /** Karim's approvals desk as composed: members file, the Chair approves or rejects (team work plan). */
+  readonly approvals: Approvals;
   /** The audit trail read outside any transaction. */
   readonly audit: AuditTrail;
   /** Ticketing: whether a car belongs to a person; Lino's PersonalData fills it (P28 #32). */
@@ -125,6 +128,7 @@ export interface ModuleDependencies {
 export function composeRegistry(dependencies: ModuleDependencies, additionalOperations: readonly Operation[] = []): OperationRegistry {
   return new OperationRegistry([
     ...accountsOperations(dependencies),
+    ...approvalsOperations(dependencies),
     ...auditLogOperations(dependencies),
     ...exportsOperations(dependencies),
     ...cashCustodyOperations(dependencies),
@@ -379,9 +383,16 @@ function moduleDependenciesFor(
   const { database, ...foundationDependencies } = foundation;
   const cashCustody = createCashCustody({ authorization: area2.accounts.authorization, places: area2.siteRegistry, clock: foundation.clock });
   const payments = createPayments({ gateway: paymentGateway, tickets, plates: area2.accounts.personalData, clock: foundation.clock });
+  const approvals = createApprovals({
+    authorization: area2.accounts.authorization,
+    siteOfLicence: siteOfLicenceFrom(area2.licensing),
+    places: area2.siteRegistry,
+    clock: foundation.clock,
+  });
   return {
     ...foundationDependencies,
     accounts: area2.accounts,
+    approvals,
     carOwnership: ports.carOwnership,
     cashCustody,
     farAwayScans: createFarAwayScanFlags(),
@@ -391,7 +402,10 @@ function moduleDependenciesFor(
     paymentGateway,
     payments,
     plates: ports.plates,
-    prices: createPriceList({ isApproved: ports.isApproved }),
+    prices: createPriceList({
+      isApproved: ports.isApproved ?? ((approvalRequestId, version) => approvals.readsOver(database).isApproved(approvalRequestId, priceChangeOf(version))),
+      tables: database,
+    }),
     signInCodeSecret: area2.signInCodeSecret,
     siteCodeSecret: area2.siteCodeSecret,
     siteRegistry: area2.siteRegistry,
@@ -459,14 +473,17 @@ export interface TicketingPorts {
   readonly sites: TicketingSites;
   readonly carOwnership: CarOwnership;
   readonly plates: PlateLookup;
-  /** Amina's `ApprovalDesk.isApproved` once it lands (P28 #34). */
-  readonly isApproved: PriceListOptions['isApproved'];
+  /**
+   * A stand-in for the approvals check, for tests that add prices directly (the test application counts every approval
+   * as approved). The server hands in none: it asks Approvals whether the request was approved for exactly these prices.
+   */
+  readonly isApproved?: PriceListOptions['isApproved'];
 }
 
 /**
  * The server's ports, answered by Area 2's modules (P27 Q3, P28 #32–#33): the registry verifies codes, hours and
- * capacity; PersonalData answers whose car it is and the plate for the receipt. Approval stays "nothing is approved"
- * until Amina's desk is composed (P28 #34; transitional, see docs/team/QUESTIONS.md).
+ * capacity; PersonalData answers whose car it is and the plate for the receipt. The approvals check is not a port here:
+ * the price list asks the composed Approvals (team work plan, step 3).
  */
 function ticketingPortsFrom(area2: Area2Modules): TicketingPorts {
   return {
@@ -478,7 +495,6 @@ function ticketingPortsFrom(area2: Area2Modules): TicketingPorts {
         return served.ok ? succeed(served.value.plate) : served;
       },
     },
-    isApproved: () => false,
   };
 }
 
@@ -516,6 +532,17 @@ const PRICE_LIST_NOT_WIRED_YET: PriceSource = {
     throw new Error('the first-hour fee is not wired to the price list yet');
   },
 };
+
+/**
+ * Approvals' question "where does this licence's attendant work?", answered from Lino's licensing module: the licence
+ * names its attendant, the assignment names the site. Undefined for an unknown licence or an unassigned attendant.
+ */
+function siteOfLicenceFrom(licensing: LicensingAssignmentAttendance): ApprovalsDependencies['siteOfLicence'] {
+  return async (licenceId) => {
+    const licence = (await licensing.licences.allLicences()).find((issued) => issued.licenceId === licenceId);
+    return licence === undefined ? undefined : licensing.assignments.siteOf(licence.attendantId);
+  };
+}
 
 /** Transitional: until Amina's ApprovalDesk is composed, no licence change is approved, so none is applied (P24). */
 const APPROVALS_NOT_COMPOSED_YET: ApprovalVerifier = {

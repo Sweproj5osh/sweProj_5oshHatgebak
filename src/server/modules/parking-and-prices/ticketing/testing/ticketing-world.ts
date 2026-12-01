@@ -178,7 +178,7 @@ export async function buildTicketingWorld(capacity = 5, options: WorldOptions = 
   const cars = new FakeCarOwnership();
   let counter = 0;
   const opening = createTicketOpening({ sites, carOwnership: cars, store, clock, newTicketId: () => `ticket-${(counter += 1)}` });
-  const prices = createPriceList({ isApproved: () => true });
+  const prices = createPriceList({ isApproved: () => true, tables: database });
   if (options.withPrice !== false) {
     await prices.applyApprovedVersion(PRICE, 'approval-1');
   }
