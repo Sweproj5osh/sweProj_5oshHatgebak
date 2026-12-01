@@ -91,6 +91,14 @@ describe('complaints up the hierarchy', () => {
     expect(await database.list(COMPLAINTS_TABLE)).toEqual([]);
   });
 
+  it('a complaint about a member is not shown to that member, though it lies in their district', async () => {
+    const { as } = await setUp();
+    const filed = await as('chair').write('/complaints', { aboutPersonId: 'member-1', text: 'Waives tickets without visiting the site' });
+    expect(filed.body).toMatchObject({ handledBy: 'chair' });
+    expect(casesIn(await as('member').read('/complaints'))).toEqual([]);
+    expect(casesIn(await as('chair').read('/complaints')).map((each) => each.aboutPersonId)).toEqual(['member-1']);
+  });
+
   it('a member\'s complaint goes to the Chair: the member of the district cannot decide it, the Chair can', async () => {
     const { as } = await setUp();
     const filed = await as('member').write('/complaints', { aboutPersonId: 'inspector-1', text: 'Signs reports without visiting the sites' });

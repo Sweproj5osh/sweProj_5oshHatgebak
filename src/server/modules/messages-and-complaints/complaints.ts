@@ -182,7 +182,7 @@ export class ComplaintDesk {
 
   /**
    * The cases a person sees, oldest first: the ones they filed or were given to look into, and, for a member or the
-   * Chair, every case inside their scope.
+   * Chair, every case inside their scope that is not about themselves.
    */
   async inbox(tables: TableAccess, reader: PersonId, view: InboxView): Promise<readonly ComplaintCase[]> {
     const post = await this.dependencies.authorization.postOf(reader);
@@ -198,7 +198,8 @@ export class ComplaintDesk {
         continue;
       }
       const own = listed.filerRef === reader || listed.assignedTo === reader;
-      if (own || (oversees && (await this.dependencies.authorization.may(reader, COMPLAINTS_INBOX_OPERATION, scopeOf(listed))))) {
+      const oversight = oversees && listed.aboutPersonId !== reader && (await this.dependencies.authorization.may(reader, COMPLAINTS_INBOX_OPERATION, scopeOf(listed)));
+      if (own || oversight) {
         visible.push(listed);
       }
     }

@@ -19,8 +19,8 @@ the choices recorded here for the team to check. The number ADR-31 is taken by t
    Chair. A driver's misconduct report (ADR-29) is the same kind of case, handled by the member of its district. The
    handler assigns the case to an inspector or a member with scope over it (never the filer or the subject), a member
    passes it to the Chair with a reason, and the handler decides it once, upheld or dismissed, with a reason. Nobody
-   handles a case about themselves. The text stays out of the audit entry, as the driver's report's does; the
-   decision's entry names the subject, so they can read the outcome.
+   handles a case about themselves, and the inbox never shows a member a case about themselves. The text stays out of
+   the audit entry, as the driver's report's does; the decision's entry names the subject, so they can read the outcome.
 2. **A confirmed road block closes the site to new tickets** (task D14). An attendant at their own site, or an
    inspector of the zone, reports it; another inspector of the zone, a member of the district or the Chair confirms or
    rejects it, never the reporter. The confirmation places the block in Sites & Areas in the same unit of work
