@@ -1,4 +1,4 @@
-# ADR-29: Unpaid tickets block the car and the driver after 48 hours; many waivers by one member are reviewed; disputes
+# ADR-30: Unpaid tickets block the car and the driver after 48 hours; many waivers by one member are reviewed; disputes
 
 **Status:** Proposed · **Date:** 2026-12-01 · **Proposed by:** Karim (Teammate B), for the team to accept (ADR-24)
 
@@ -43,9 +43,9 @@ Chair's approval. Nothing watches a member who waives often.
 - Easier: unpaid parking has a consequence; the committee sees members who waive a lot.
 - Harder: opening a ticket asks one more question (is this car or driver blocked?); the attendant's screen shows the
   owed amount; a new approvable setting (the hours) joins prices.
-- Built already, at the owner's request (Karim): decision 5, disputes (`money-and-governance/disputes`, migration 0009,
+- Built already, at the owner's request (Karim): decision 5, disputes (`money-and-governance/disputes`, migration 0010,
   and the disputed → unpaid path in ticketing); decision 4, the waiver review (`GET /committee/waiver-reviews`, each
-  waiver kept in the `waivers` schema, migration 0008). If the team rejects this record, that read and its records go.
+  waiver kept in the `waivers` schema, migration 0009). If the team rejects this record, that read and its records go.
 - To build after acceptance: the block check in ticketing (Karim), the warning on the assisted ticket screen, and the
   hours setting through approvals (Karim).
 

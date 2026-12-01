@@ -79,7 +79,7 @@ describe('B9 payment status on the ticket', () => {
     }
   });
 
-  it('returns a disputed ticket to unpaid, the path of an upheld dispute (ADR-29)', async () => {
+  it('returns a disputed ticket to unpaid, the path of an upheld dispute (ADR-30)', async () => {
     const world = await buildTicketingWorld();
     const ticket = await closedTicket(world);
     await change(world, ticket.ticketId, 'disputed');

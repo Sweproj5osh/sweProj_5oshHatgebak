@@ -187,6 +187,11 @@ export interface PersonalData {
    * and remain whole, but it no longer resolves to anyone. A driver erases themself; the Chair erases anyone but a Chair.
    */
   erase(actor: PersonId, personId: PersonId): Promise<Result<ErasureReport, ErasureRefusal>>;
+  /**
+   * The name printed on a staff member's badge (FR2.7), for the driver who scans it: staff only, never a driver's name,
+   * and nothing once the person is erased. Added for the driver's badge scan of the team work plan (ADR-27).
+   */
+  badgeNameOf(personId: PersonId): Promise<string | undefined>;
 }
 
 /**

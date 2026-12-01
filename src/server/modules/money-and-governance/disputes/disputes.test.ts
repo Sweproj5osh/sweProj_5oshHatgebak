@@ -11,7 +11,7 @@ import { WAIVERS_TABLE, type WaiverRecord } from '../waivers/index';
 import type { DisputeRecord } from './index';
 
 /**
- * Disputes (team work plan step 6, the owner's decisions in ADR-29): the driver disputes their own closed unpaid ticket
+ * Disputes (team work plan step 6, the owner's decisions in ADR-30): the driver disputes their own closed unpaid ticket
  * once, with a reason; a member of the ticket's district (or the Chair) waives it or upholds it, with a reason. A waived
  * dispute keeps a waiver record for the monthly review; an upheld one is unpaid again and cannot be disputed again.
  */

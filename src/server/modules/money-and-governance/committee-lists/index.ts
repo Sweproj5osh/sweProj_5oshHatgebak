@@ -2,7 +2,7 @@
  * Committee lists — owner: Karim (Teammate B), following the team work plan (ADR-27). May-fail set.
  * The read-only lists the committee screens show: sites by zone, and attendants with their name, site and licence
  * state. A member sees their own district, the Chair everything. Licences about to expire are Zeyad's existing
- * `GET /licence-expiry-flags`; members who waive often are `GET /committee/waiver-reviews` in waivers (ADR-29).
+ * `GET /licence-expiry-flags`; members who waive often are `GET /committee/waiver-reviews` in waivers (ADR-30).
  */
 import type { Operation } from '../../../shared/operation-contract';
 import type { Authorization, PersonalData } from '../../identity-and-registry/accounts-and-access-control/index';

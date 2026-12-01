@@ -91,3 +91,11 @@ export function requiredWord<Word extends string>(answer: ServerAnswer, field: s
   }
   return value as Word;
 }
+
+/** A text field the server sends as null when it has none. */
+export function nullableString(answer: ServerAnswer, field: string): string | null {
+  const value = answer[field];
+  if (value === null) return null;
+  if (typeof value !== 'string') throw new Error(`the server's answer lacks the text or null "${field}"`);
+  return value;
+}

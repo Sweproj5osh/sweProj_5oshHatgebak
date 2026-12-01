@@ -95,7 +95,7 @@ describe('waivers through the entry point', () => {
     expect(await world.auditRows()).toEqual([]);
   });
 
-  it('flags a member who waives more than 7 tickets in a month for the Chair, with each reason (ADR-29)', async () => {
+  it('flags a member who waives more than 7 tickets in a month for the Chair, with each reason (ADR-30)', async () => {
     const world = await setUp();
     for (let number = 1; number <= 8; number += 1) {
       await addTicket(world.application.database, `ticket-review-${number}`);

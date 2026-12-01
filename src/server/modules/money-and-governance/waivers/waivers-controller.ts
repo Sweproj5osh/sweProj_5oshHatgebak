@@ -6,7 +6,7 @@ import { SAMPLE_WAIVER_TICKET } from './sample-rows';
 
 export const WAIVE_TICKET_OPERATION = 'waivers.waiveTicket';
 
-/** One record per waived ticket, in the waivers schema (migration 0008), keyed by the ticket: waived is final. */
+/** One record per waived ticket, in the waivers schema (migration 0009), keyed by the ticket: waived is final. */
 export const WAIVERS_TABLE = 'waivers.waivers';
 
 type SampleSeeder = (database: TableAccess) => Promise<void>;
@@ -61,7 +61,7 @@ export function waiveTicketOperation(dependencies: WaiversDependencies, seedTick
         waivedAt: dependencies.clock.now().toISOString(),
         ...(districtId === undefined ? {} : { districtId }),
       };
-      // The same unit of work as the ticket's new status: the waiver and its record commit together (Rule E, ADR-29).
+      // The same unit of work as the ticket's new status: the waiver and its record commit together (Rule E, ADR-30).
       await transaction.insert(WAIVERS_TABLE, ticketId, waiver);
       const audit: AuditDetail = districtId === undefined ? { reason } : { reason, districtId };
       return { response: respond(200, { ticket: waived.value }), audit };

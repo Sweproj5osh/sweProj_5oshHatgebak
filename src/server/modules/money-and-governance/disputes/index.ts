@@ -2,7 +2,7 @@
  * Disputes — owner: Karim (Teammate B), following the team work plan (ADR-27, step 6). May-fail set.
  * A driver disputes their own closed, unpaid ticket once, with a reason; a member of the ticket's district (or the
  * Chair) decides, with a reason: waive (the ticket becomes waived, and the waiver counts in the member's monthly review)
- * or uphold (the ticket is unpaid again and the driver owes the fee). The owner's decisions are recorded in ADR-29.
+ * or uphold (the ticket is unpaid again and the driver owes the fee). The owner's decisions are recorded in ADR-30.
  */
 import type { Clock } from '../../../shared/clock';
 import type { DistrictId, PersonId, SiteId, TicketId } from '../../../shared/identifiers';

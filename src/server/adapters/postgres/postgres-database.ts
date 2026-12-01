@@ -6,7 +6,7 @@ export interface Queryable {
   query<Result extends pg.QueryResultRow = pg.QueryResultRow>(sql: string, values?: readonly unknown[]): Promise<pg.QueryResult<Result>>;
 }
 
-/** The module schemas that hold a `records` table (migrations 0005 to 0009); any other table name lives in `foundation`. */
+/** The module schemas that hold a `records` table (migrations 0005 to 0010); any other table name lives in `foundation`. */
 const RECORD_SCHEMAS: readonly string[] = [
   'personal_data',
   'accounts_and_access_control',
@@ -16,6 +16,9 @@ const RECORD_SCHEMAS: readonly string[] = [
   'payments',
   'approvals',
   'committee_prices',
+  'complaints_inspections_ratings',
+  'notifications',
+  'evidence',
   'waivers',
   'disputes',
 ];

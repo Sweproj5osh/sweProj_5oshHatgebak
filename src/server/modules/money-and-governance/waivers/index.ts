@@ -22,7 +22,7 @@ export interface WaiversDependencies {
   readonly clock: Clock;
 }
 
-/** Who waived which ticket, when (server clock, Rule I) and why; kept for the Chair's monthly review (ADR-29). */
+/** Who waived which ticket, when (server clock, Rule I) and why; kept for the Chair's monthly review (ADR-30). */
 export interface WaiverRecord {
   readonly ticketId: TicketId;
   readonly siteId: SiteId;

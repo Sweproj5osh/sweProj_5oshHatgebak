@@ -10,7 +10,7 @@ export const DECIDE_DISPUTE_OPERATION = 'disputes.decide';
 export const DISPUTE_OF_TICKET_OPERATION = 'disputes.ofTicket';
 export const DISPUTES_LIST_OPERATION = 'disputes.list';
 
-/** One record per disputed ticket, in the disputes schema (migration 0009), keyed by the ticket: one dispute each. */
+/** One record per disputed ticket, in the disputes schema (migration 0010), keyed by the ticket: one dispute each. */
 export const DISPUTES_TABLE = 'disputes.disputes';
 
 type SampleSeeder = (database: TableAccess) => Promise<void>;
@@ -75,7 +75,7 @@ export function disputeTicketOperation(dependencies: DisputesDependencies, seedT
 /**
  * POST /tickets/:ticketId/dispute-decision: a member of the ticket's district (or the Chair) decides an open dispute,
  * with a reason. "waive" makes the ticket waived and keeps a waiver record that counts in the member's monthly review
- * (ADR-29); "uphold" makes it unpaid again, so the driver owes the fee and the 48 hours of ADR-29 start from now.
+ * (ADR-30); "uphold" makes it unpaid again, so the driver owes the fee and the 48 hours of ADR-30 start from now.
  */
 export function decideDisputeOperation(dependencies: DisputesDependencies, seedDispute: SampleSeeder): WriteOperation {
   const paymentStatus = createTicketPaymentStatus({ store: dependencies.tickets });

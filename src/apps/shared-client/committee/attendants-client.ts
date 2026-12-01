@@ -1,7 +1,7 @@
 /**
  * The committee's attendants and tickets screen data layer (Karim's slice of the team work plan, screen 11): the
  * attendants with name, site and licence state (a logged read, Rule F), the licences about to expire in a district,
- * a ticket waiver, the disputes and their decision, and the Chair's monthly waiver review (ADR-29). A licence move is a
+ * a ticket waiver, the disputes and their decision, and the Chair's monthly waiver review (ADR-30). A licence move is a
  * request through the approvals client. Every rule is the server's (Rule A).
  */
 import type { RequestId } from '../../../server/shared/request-id';

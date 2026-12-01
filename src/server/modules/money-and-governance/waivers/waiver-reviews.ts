@@ -5,7 +5,7 @@ import { WAIVERS_TABLE } from './waivers-controller';
 
 export const WAIVER_REVIEWS_OPERATION = 'waivers.reviews';
 
-/** A member who waives more than this many tickets in one Cairo calendar month is flagged for the Chair (ADR-29). */
+/** A member who waives more than this many tickets in one Cairo calendar month is flagged for the Chair (ADR-30). */
 export const WAIVER_REVIEW_THRESHOLD = 7;
 
 /** One flagged member: how many tickets they waived in the month, and each waiver with its reason, oldest first. */
@@ -17,7 +17,7 @@ export interface WaiverReview {
 
 /**
  * GET /committee/waiver-reviews?month=YYYY-MM: the Chair's list of members who waived more than WAIVER_REVIEW_THRESHOLD
- * tickets in that Cairo month (default: the current one), most waivers first (ADR-29). The flag asks for a review; it
+ * tickets in that Cairo month (default: the current one), most waivers first (ADR-30). The flag asks for a review; it
  * stops nobody. Derived from the waiver records each time, never stored (Rule G).
  */
 export function waiverReviewsOperation(dependencies: WaiversDependencies): ReadOperation {

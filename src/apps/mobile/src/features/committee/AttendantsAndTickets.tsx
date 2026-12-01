@@ -21,7 +21,7 @@ import { Field, labeller, Notice, Section, useActions } from './screen-kit';
  * The committee's attendants and tickets screen (Karim's slice of the team work plan, screen 11): the attendants with
  * name, site and licence state, with a request to suspend, revoke or reinstate (the Chair approves it on the prices and
  * approvals screen; the Chair's own is applied at once); the licences about to expire in a district; a ticket waiver;
- * the drivers' disputes with the waive or uphold decision; and the Chair's monthly waiver review (ADR-29). The server
+ * the drivers' disputes with the waive or uphold decision; and the Chair's monthly waiver review (ADR-30). The server
  * decides who may and what is valid (Rule A); the screen shows its answer.
  */
 export function AttendantsAndTickets({ token, language }: ScreenProps) {

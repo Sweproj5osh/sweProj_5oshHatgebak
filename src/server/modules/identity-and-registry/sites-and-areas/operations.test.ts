@@ -122,7 +122,7 @@ describe('A6 through the entry point', () => {
     expect(entries.map((entry) => [entry.operation, entry.reason])).toEqual([['sites.changeCapacity', 'Two spaces repainted']]);
   });
 
-  it('answers the driver\'s map request from the composed ticket count and price list (5 spaces, no car, no price yet: "free", no fee), and refuses a missing point', async () => {
+  it('answers the driver\'s map request with the band counted from the tickets and no fee while no price is known (ADR-29), and refuses a missing point', async () => {
     const siteId = await createSiteInDistrictOne();
     const driver = valueOf(await world.accounts.personalData.createPerson('self registration', 'driver', '01099999999', 'A Driver'));
     const token = tokenFor('driver', { personId: driver });

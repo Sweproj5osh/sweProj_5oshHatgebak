@@ -1,9 +1,9 @@
--- 0009_disputes_records.sql — one record per disputed ticket: the driver's reason, then the member's decision and why
--- (Karim's slice, team work plan step 6; ADR-29). Additions only.
+-- 0010_disputes_records.sql — one record per disputed ticket: the driver's reason, then the member's decision and why
+-- (Karim's slice, team work plan step 6; ADR-30). Additions only.
 --
 -- A ticket is disputed at most once, so a dispute is keyed by its ticket. The decision completes the record, so the
 -- application role may read, add and update records here, but never delete one.
--- Run as the database owner after 0008 (npm run db:migrate). Safe to run twice.
+-- Run as the database owner after 0009 (npm run db:migrate). Safe to run twice.
 
 CREATE SCHEMA IF NOT EXISTS disputes;
 GRANT USAGE ON SCHEMA disputes TO sayes_application;
