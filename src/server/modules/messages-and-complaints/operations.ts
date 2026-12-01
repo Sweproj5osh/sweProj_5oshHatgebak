@@ -2,25 +2,33 @@ import type { Clock } from '../../shared/clock';
 import type { DistrictId, SiteId } from '../../shared/identifiers';
 import { refuse, respond, type Operation, type ReadOperation, type WriteOperation } from '../../shared/operation-contract';
 import type { TableAccess } from '../../shared/unit-of-work';
+import type { Authorization } from '../identity-and-registry/accounts-and-access-control/index';
+import type { Attendance } from '../identity-and-registry/licensing-assignment-attendance/index';
 import { TableTicketStore, type Ticket } from '../parking-and-prices/ticketing/index';
 import type { MessagesAndComplaints } from './index';
 import type { MisconductReportRefusal } from './misconduct-reports';
 import { messagesTo } from './notifier';
 import type { PhotoRefusal } from './photos';
 import type { RatingRefusal } from './ratings';
+import { staffOperations } from './staff-operations';
 
 export interface MessagesOperationsDependencies {
   readonly messages: MessagesAndComplaints;
+  /** Lino's scope ladder and posts, for the reads whose place is a person's post (the rating average). */
+  readonly accounts: { readonly authorization: Pick<Authorization, 'may' | 'postOf'> };
+  /** Lino's attendance: the shifts the rating average looks over. */
+  readonly licensing: { readonly attendance: Pick<Attendance, 'shiftsOf'> };
   readonly clock: Clock;
 }
 
 /**
- * The driver-facing requests of this module (the driver's slice of the team work plan, ADR-27): attach a photo, report
- * misconduct from the ticket, rate the attendant after paying, and read one's own notifications. The staff side
- * (assign, decide, escalate, inspections, road blocks, disputes) is the complaints desk's (tasks D13 to D16).
+ * The requests of this module. The driver's (ADR-29): attach a photo, report misconduct from the ticket, rate the
+ * attendant after paying, read one's own notifications. The staff side (ADR-32, `staff-operations.ts`): complaints and
+ * their handling, inspection reports, road blocks, mismatch reports and the rating average per attendant.
  */
-export function messagesOperations({ messages }: MessagesOperationsDependencies): readonly Operation[] {
-  return [attachPhoto(messages), reportMisconduct(messages), rateTicket(messages), readOwnMessages(messages)];
+export function messagesOperations(dependencies: MessagesOperationsDependencies): readonly Operation[] {
+  const { messages } = dependencies;
+  return [attachPhoto(messages), reportMisconduct(messages), rateTicket(messages), readOwnMessages(messages), ...staffOperations(dependencies)];
 }
 
 const PHOTO_REFUSAL_STATUS: Readonly<Record<PhotoRefusal, number>> = { 'unsupported type': 415, 'not an image': 400, 'photo too large': 413 };

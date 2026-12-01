@@ -1,4 +1,4 @@
-import type { DistrictId, PersonId, SiteId, ZoneId } from '../../../shared/identifiers';
+import type { DistrictId, PersonId, Role, SiteId, ZoneId } from '../../../shared/identifiers';
 import type { TableAccess } from '../../../shared/unit-of-work';
 import type { AccountStatus, CarRef, LicenceLiveState } from './index';
 import type { PasswordHash } from './domain/password';
@@ -16,6 +16,7 @@ export interface PeopleStore {
   find(tables: TableAccess, personId: PersonId): Promise<Person | undefined>;
   setStatus(tables: TableAccess, personId: PersonId, status: AccountStatus): Promise<void>;
   markErased(tables: TableAccess, personId: PersonId): Promise<void>;
+  withRole(tables: TableAccess, role: Role): Promise<readonly Person[]>;
 }
 
 /** A person's name and phone, held only in the `personal_data` schema. */

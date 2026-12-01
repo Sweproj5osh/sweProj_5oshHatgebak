@@ -5,7 +5,7 @@ import { fail, succeed, type Result } from '../../../shared/result';
 import type { TableAccess } from '../../../shared/unit-of-work';
 import type { Authorization } from '../accounts-and-access-control/index';
 import type { GeoPoint, SiteCodeRefusal, SiteRegistry } from '../sites-and-areas/index';
-import type { Attendance, ClockInRefusal, ClockOutRefusal, LocationRefusal, OffSiteFlag } from './index';
+import type { Attendance, ClockInRefusal, ClockOutRefusal, LocationRefusal, OffSiteFlag, Shift } from './index';
 import { isOffSite } from './off-site-rule-constants';
 import type { AssignmentsStore, AttendanceRow, AttendanceStore, OffSiteStore } from './ports';
 
@@ -127,6 +127,12 @@ export class AttendanceService implements Attendance {
     }
     const flags = await this.dependencies.offSite.flagsIn(this.database, zoneId);
     return succeed(flags.map(({ flagId, attendantId, siteId, raisedAt }) => ({ flagId, attendantId, siteId, raisedAt })));
+  }
+
+  async shiftsOf(attendantId: PersonId): Promise<readonly Shift[]> {
+    return (await this.dependencies.attendance.all(this.database))
+      .filter((row) => row.attendantId === attendantId)
+      .map(({ siteId, clockedInAt, clockedOutAt }) => (clockedOutAt === undefined ? { siteId, clockedInAt } : { siteId, clockedInAt, clockedOutAt }));
   }
 
   private async closeShift(tables: TableAccess, shift: AttendanceRow): Promise<void> {

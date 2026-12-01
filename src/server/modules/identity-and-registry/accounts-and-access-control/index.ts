@@ -56,6 +56,19 @@ export interface Authorization {
   bindSessionToSite(transaction: TableAccess, personId: PersonId, siteId: SiteId): Promise<Result<void, BindSessionRefusal>>;
   unbindSession(transaction: TableAccess, personId: PersonId): Promise<void>;
   boundSite(personId: PersonId): Promise<SiteId | undefined>;
+  /** The person's role and post, from the same facts `may` reads; undefined for a person nobody registered. */
+  postOf(personId: PersonId): Promise<PersonPost | undefined>;
+  /** The Chairs whose account is live, for the message a request waiting for the Chair sends (task D10). */
+  activeChairs(): Promise<readonly PersonId[]>;
+}
+
+/**
+ * Where a person works: an attendant's assigned site, an inspector's zone, a member's district; nothing for the Chair
+ * (everywhere) or a driver (no place). The place is a scope `may` takes as it is.
+ */
+export interface PersonPost {
+  readonly role: Role;
+  readonly place: Scope;
 }
 
 /** The licence states as this module needs them; the licensing module owns the licences themselves. */

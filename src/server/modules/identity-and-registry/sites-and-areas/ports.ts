@@ -1,6 +1,6 @@
 import type { DistrictId, PersonId, SiteId, ZoneId } from '../../../shared/identifiers';
 import type { TableAccess } from '../../../shared/unit-of-work';
-import type { GeoPoint, OpeningPeriod } from './index';
+import type { GeoPoint, OpeningPeriod, RoadBlock } from './index';
 import type { District, Site, Zone } from './domain/places';
 import type { SpecialEvent } from './domain/site-calendar';
 
@@ -56,4 +56,11 @@ export interface SiteCalendarStore {
   replaceWeeklyHours(tables: TableAccess, siteId: SiteId, periods: readonly OpeningPeriod[]): Promise<void>;
   addEvent(tables: TableAccess, event: SpecialEventRow): Promise<void>;
   eventsOf(tables: TableAccess, siteId: SiteId): Promise<readonly SpecialEventRow[]>;
+}
+
+/** The `sites_and_areas.road_blocks` records: at most one confirmed block per site, removed when it is cleared. */
+export interface RoadBlockStore {
+  blockOf(tables: TableAccess, siteId: SiteId): Promise<RoadBlock | undefined>;
+  add(tables: TableAccess, block: RoadBlock): Promise<void>;
+  remove(tables: TableAccess, siteId: SiteId): Promise<void>;
 }

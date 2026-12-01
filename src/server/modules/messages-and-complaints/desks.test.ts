@@ -70,7 +70,7 @@ describe('the notifier without a database', () => {
   it('sends one message per event, ignores a repeat of a sent event and an event it does not know', async () => {
     const database = new MemoryTables();
     const delivery = new RecordingMessageDelivery();
-    const notifier = createNotifier({ database, tickets, delivery, clock: new FixedClock(NOW) });
+    const notifier = createNotifier({ database, tickets, delivery, chairs: async () => [], clock: new FixedClock(NOW) });
     await notifier.handle(closedEvent);
     await notifier.handle(closedEvent);
     await notifier.handle(paidEvent);
@@ -84,7 +84,7 @@ describe('the notifier without a database', () => {
     const delivery = new RecordingMessageDelivery();
     let down = true;
     const flaky = { send: async (message: { to: string; text: string }) => { if (down) throw new Error('down'); await delivery.send(message); } };
-    const notifier = createNotifier({ database, tickets, delivery: flaky, clock: new FixedClock(NOW) });
+    const notifier = createNotifier({ database, tickets, delivery: flaky, chairs: async () => [], clock: new FixedClock(NOW) });
     await expect(notifier.handle(closedEvent)).rejects.toThrow('down');
     expect(await database.list(MESSAGES_TABLE)).toHaveLength(1);
     down = false;

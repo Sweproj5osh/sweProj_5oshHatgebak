@@ -102,7 +102,7 @@ export interface ModuleDependencies {
   readonly fees: FeeCalculator;
   /** Lino's licensing, assignment and attendance module as composed (Area 2). */
   readonly licensing: LicensingAssignmentAttendance;
-  /** Messages & Complaints as composed: the driver's misconduct reports, ratings, photos and notifications (the driver app of the work plan, ADR-27). */
+  /** Messages & Complaints as composed: reports, complaints, inspections, road blocks, mismatches, ratings, photos and notifications (ADR-27, ADR-29, ADR-32). */
   readonly messages: MessagesAndComplaints;
   /** The money check over the committed tables (tasks C16, C17; Zeyad's slice), read by its own operations and the exports. */
   readonly moneyCheck: MoneyCheck;
@@ -427,6 +427,9 @@ function moduleDependenciesFor(
       database,
       tickets,
       districtOfSite: async (siteId) => (await area2.siteRegistry.locateSite(siteId))?.districtId,
+      authorization: area2.accounts.authorization,
+      sites: area2.siteRegistry,
+      cars: area2.accounts.personalData,
       delivery: messageDeliveries,
       clock: foundation.clock,
     }),
