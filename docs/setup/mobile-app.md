@@ -13,7 +13,12 @@ Choose a role, switch to العربية and return to the picker. The switch cha
 
 ## Connect sign-in
 
-You can view the entry screen without a server. To sign in, start the [HTTPS server](https.md), trust its certificate on the device and set `EXPO_PUBLIC_API_URL` to its reachable HTTPS origin before starting Expo. On a physical phone, localhost is the phone itself. Restart Expo after changing the address. A committee account also needs its password. For a live browser login, serve the browser build and the server routes behind the same HTTPS origin. A separately hosted development page needs an explicitly permitted cross-origin connection.
+You can view the entry screen without a server. To sign in, the app needs the server's full HTTPS address, port included, in `EXPO_PUBLIC_API_URL` (`src/apps/mobile/src/server-address.ts`); it never reads the server's `PORT`. Expo reads the variable from `src/apps/mobile/.env`, not from the repository root: copy `src/apps/mobile/.env.example` to `.env` there (git ignores it) and set the address.
+
+- The server on this computer, from the iOS simulator: start it with `npm start` at the repository root, trust its local authority in the simulator ([HTTPS](https.md), "Phones") and set `EXPO_PUBLIC_API_URL=https://localhost:3000`.
+- The deployed server ([Deploy](deploy.md)): set `EXPO_PUBLIC_API_URL=https://<its domain>`. Its certificate is trusted by every phone, so nothing else is needed.
+
+Keep one line active and the other commented out, and switch between them at any time: restart Expo after the change (`npx expo start --clear` if the old address stays). The address is built into the JavaScript bundle, so a development build only needs Expo restarted, never rebuilt. On a physical phone, localhost is the phone itself. If another project's Expo already holds port 8081, start this one on another port (`npx expo run:ios --port 8082`). A committee account also needs its password. For a live browser login, serve the browser build and the server routes behind the same HTTPS origin. A separately hosted development page needs an explicitly permitted cross-origin connection.
 
 The sign-in response supplies the role and an opaque token. The app keeps the session in memory. Sign out or reload to discard it. The server checks every protected request.
 

@@ -7,8 +7,24 @@
     "userInterfaceStyle": "automatic",
     "plugins": [
       "expo-status-bar",
-      ["expo-camera", { "cameraPermission": "Allow 5osh Hatgebak to scan parking codes.", "recordAudioAndroid": false, "barcodeScannerEnabled": true }],
-      ["expo-location", { "locationWhenInUsePermission": "Allow 5osh Hatgebak to find nearby parking." }]
-    ]
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow 5osh Hatgebak to scan parking codes.",
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow 5osh Hatgebak to find nearby parking."
+        }
+      ],
+      "expo-font"
+    ],
+    "ios": {
+      "bundleIdentifier": "com.lino123.5osh-hatgebak"
+    }
   }
 }

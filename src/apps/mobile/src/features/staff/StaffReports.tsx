@@ -5,7 +5,8 @@ import { useMemo, useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import { Button, styles } from '../../controls';
 import type { ScreenProps } from '../../registry';
-import { serverAddress } from '../../server-address';
+import { Button, Choices, Empty, Field, labeller, Notice, Page, Panel, Text, useRun } from '../../ui';
+import { staffClient } from './staff-session';
 
 type Page = 'complaint' | 'inspection' | 'road-block' | 'mismatch';
 
@@ -16,14 +17,10 @@ type Page = 'complaint' | 'inspection' | 'road-block' | 'mismatch';
  * server's decision, shown as the server said it.
  */
 export function StaffReports({ token, language }: ScreenProps) {
-  const address = serverAddress();
-  const client = useMemo(() => (address ? createStaffClient(fetchHandle(address), token, randomUUID) : undefined), [address, token]);
-  return client ? <ReportForms client={client} language={language} /> : <Text>Server address required.</Text>;
-}
-
-function ReportForms({ client, language }: { client: StaffClient; language: ScreenProps['language'] }) {
-  const label = (english: string, arabic: string) => (language === 'ar' ? arabic : english);
-  const [page, setPage] = useState<Page>('complaint');
+  const client = staffClient(token);
+  const label = labeller(language);
+  const { busy, notice, setNotice, run } = useRun(staffError);
+  const [kind, setKind] = useState<Kind>('complaint');
   const [aboutPersonId, setAboutPersonId] = useState('');
   const [complaint, setComplaint] = useState('');
   const [siteId, setSiteId] = useState('');
@@ -71,39 +68,39 @@ function ReportForms({ client, language }: { client: StaffClient; language: Scre
   const listBlocks = async () => setBlocks(await client.roadBlockReports(zoneId.trim() ? { zoneId: zoneId.trim() } : { siteId: siteId.trim() }));
   const sent = label('Sent to the server.', 'تم الإرسال إلى الخادم.');
 
+  if (!client) return <Page><Empty icon="lan-disconnect" title="Server address required." /></Page>;
   return (
-    <>
-      {navigation
-        .filter((item) => item.page !== page)
-        .map((item) => <Button key={item.page} label={item.title} disabled={busy} onPress={() => { setPage(item.page); setNotice(''); }} />)}
-      <Text accessibilityRole="header" style={styles.heading}>
-        {navigation.find((item) => item.page === page)?.title}
-      </Text>
-      {notice !== '' && <Text accessibilityLiveRegion="polite">{notice}</Text>}
+    <Page>
+      <Choices disabled={busy} value={kind} onChange={next => { setKind(next); setNotice(undefined); }} options={[
+        { value: 'complaint', label: label('Complaint', 'شكوى'), icon: 'account-alert-outline' },
+        { value: 'inspection', label: label('Inspection report', 'تقرير تفتيش'), icon: 'clipboard-text-outline' },
+        { value: 'road-block', label: label('Road block', 'إغلاق طريق'), icon: 'road-variant' },
+      ]} />
+      <Notice notice={notice} onDismiss={() => setNotice(undefined)} />
 
-      {page === 'complaint' && (
-        <>
-          <Text>{label('About a person below you in the hierarchy; the server routes it to the person above you.', 'عن شخص أدنى منك في التسلسل؛ الخادم يوجهها إلى من هو أعلى منك.')}</Text>
-          {fields(label('Reference of the person', 'معرف الشخص'), aboutPersonId, setAboutPersonId)}
-          {fields(label('What happened', 'ماذا حدث'), complaint, setComplaint, 4)}
-          {action(label('File complaint', 'قدم الشكوى'), async () => {
+      {kind === 'complaint' && (
+        <Panel>
+          <Text tone="muted">{label('About a person below you in the hierarchy; the server routes it to the person above you.', 'عن شخص أدنى منك في التسلسل؛ الخادم يوجهها إلى من هو أعلى منك.')}</Text>
+          <Field label={label('Reference of the person', 'معرف الشخص')} value={aboutPersonId} onChangeText={setAboutPersonId} editable={!busy} />
+          <Field multiline autoCapitalize="sentences" label={label('What happened', 'ماذا حدث')} value={complaint} onChangeText={setComplaint} editable={!busy} />
+          <Button icon="send-outline" busy={busy} disabled={!aboutPersonId.trim() || !complaint.trim()} label={label('File complaint', 'قدم الشكوى')} onPress={() => void run(async () => {
             await client.fileComplaint(aboutPersonId.trim(), complaint.trim());
             setComplaint('');
-            setNotice(sent);
-          }, !aboutPersonId.trim() || !complaint.trim())}
-        </>
+            return sent;
+          })} />
+        </Panel>
       )}
 
-      {page === 'inspection' && (
-        <>
-          {fields(label('Site reference', 'معرف الموقف'), siteId, setSiteId)}
-          {fields(label('Findings', 'الملاحظات'), findings, setFindings, 4)}
-          {action(label('File inspection report', 'قدم تقرير التفتيش'), async () => {
+      {kind === 'inspection' && (
+        <Panel>
+          <Field label={label('Site reference', 'معرف الموقف')} value={siteId} onChangeText={setSiteId} editable={!busy} />
+          <Field multiline autoCapitalize="sentences" label={label('Findings', 'الملاحظات')} value={findings} onChangeText={setFindings} editable={!busy} />
+          <Button icon="send-outline" busy={busy} disabled={!siteId.trim() || !findings.trim()} label={label('File inspection report', 'قدم تقرير التفتيش')} onPress={() => void run(async () => {
             await client.fileInspectionReport(siteId.trim(), findings.trim());
             setFindings('');
-            setNotice(sent);
-          }, !siteId.trim() || !findings.trim())}
-        </>
+            return sent;
+          })} />
+        </Panel>
       )}
 
       {page === 'road-block' && (
@@ -125,10 +122,10 @@ function ReportForms({ client, language }: { client: StaffClient; language: Scre
           {fields(label('Road-block report reference', 'معرف بلاغ إغلاق الطريق'), reportId, setReportId)}
           {action(label('Confirm the block', 'أكد الإغلاق'), async () => {
             await client.confirmRoadBlock(reportId.trim());
-            setNotice(sent);
-          }, !reportId.trim())}
-          {fields(label('Reason for rejecting', 'سبب الرفض'), reason, setReason)}
-          {action(label('Reject the report', 'ارفض البلاغ'), async () => {
+            return sent;
+          })} />
+          <Field label={label('Reason for rejecting', 'سبب الرفض')} value={reason} onChangeText={setReason} editable={!busy} />
+          <Button kind="secondary" icon="close" disabled={busy || !reportId.trim() || !reason.trim()} label={label('Reject the report', 'ارفض البلاغ')} onPress={() => void run(async () => {
             await client.rejectRoadBlock(reportId.trim(), reason.trim());
             setReason('');
             setNotice(sent);
@@ -158,6 +155,6 @@ function ReportForms({ client, language }: { client: StaffClient; language: Scre
           }, !siteId.trim() || !seen.trim())}
         </>
       )}
-    </>
+    </Page>
   );
 }

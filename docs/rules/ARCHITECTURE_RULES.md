@@ -160,7 +160,8 @@ Privacy (Law 151 of 2020) is a constraint, obeyed not ranked. Performance, scala
 
 ## 11. Stack
 TypeScript on Node.js 24, ECMAScript modules, strict mode. Vitest for tests, `tsx` to run scripts. HTTPS only, through
-Node's built-in `https` module behind our own small router (ADR-22); no plain-HTTP listener. PostgreSQL through SQL migrations in `db/migrations/` and the
+Node's built-in `https` module behind our own small router (ADR-22); no plain-HTTP listener, except behind a host edge
+that ends HTTPS and forwards over the host's encrypted private network (`TLS_ENDS_AT_HOST_EDGE=true`, ADR-31, proposed). PostgreSQL through SQL migrations in `db/migrations/` and the
 adapters in `src/server/adapters/postgres/`; every test run needs a real PostgreSQL named by `POSTGRES_URL` (ADR-21). The app: one Expo (React Native) app for every role at
 `src/apps/mobile`, an npm workspace (ADR-17, ADR-18). Formatting and naming follow the code already in the repository.
 
