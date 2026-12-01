@@ -59,6 +59,7 @@ import {
 } from '../modules/parking-and-prices/ticketing/index';
 import { SystemClock, type Clock } from '../shared/clock';
 import type { EventSubscriber } from '../shared/events/event';
+import { createMessagesAndComplaints, messagesOperations, RecordingMessageDelivery, type MessagesAndComplaints } from '../modules/messages-and-complaints/index';
 import { OutboxDeliveryJob } from '../shared/events/outbox-delivery-job';
 import { KeyedSerialQueue } from '../shared/keyed-serial-queue';
 import type { Operation } from '../shared/operation-contract';
@@ -97,6 +98,8 @@ export interface ModuleDependencies {
   readonly fees: FeeCalculator;
   /** Lino's licensing, assignment and attendance module as composed (Area 2). */
   readonly licensing: LicensingAssignmentAttendance;
+  /** Messages & Complaints as composed: the driver's misconduct reports, ratings, photos and notifications (the driver app of the work plan, ADR-27). */
+  readonly messages: MessagesAndComplaints;
   /** The money check over the committed tables (tasks C16, C17; Zeyad's slice), read by its own operations and the exports. */
   readonly moneyCheck: MoneyCheck;
   /** The payment provider behind Amina's port (ADR-11). The fake is the server's provider too: payment stays simulated (the team's work plan dropped C18). */
@@ -133,6 +136,7 @@ export function composeRegistry(dependencies: ModuleDependencies, additionalOper
     ...exportsOperations(dependencies),
     ...cashCustodyOperations(dependencies),
     ...licensingOperations(dependencies),
+    ...messagesOperations(dependencies),
     ...moneyCheckOperations(dependencies),
     ...paymentsOperations(dependencies),
     ...priceHistoryOperations(dependencies),
@@ -165,7 +169,7 @@ export function composeDeclaredRegistry(): OperationRegistry {
     signInCodeSecret: INSPECTION_ONLY_SECRET,
     siteCodeSecret: INSPECTION_ONLY_SECRET,
   });
-  return composeRegistry(moduleDependenciesFor({ audit, clock, tokens, database }, area2, ticketingPortsFrom(area2), tickets, createFakePaymentGateway()));
+  return composeRegistry(moduleDependenciesFor({ audit, clock, tokens, database }, area2, ticketingPortsFrom(area2), tickets, createFakePaymentGateway(), new RecordingMessageDelivery()));
 }
 
 export interface ApplicationOptions {
@@ -217,6 +221,10 @@ export interface ComposedApplication {
   readonly moduleDependencies: ModuleDependencies;
   /** Amina's payments module as composed, so the tests reach its ledger and reads beside the entry point. */
   readonly payments: Payments;
+  /** Messages & Complaints as composed, so the tests reach the desks and the recorded deliveries beside the entry point. */
+  readonly messages: MessagesAndComplaints;
+  /** Where the notifications end up (no messaging provider is chosen yet, Rule B): tests and the demo read them here. */
+  readonly messageDeliveries: RecordingMessageDelivery;
   /** Creates the first Chair from the environment once (Q2); main.ts calls it at start-up. */
   bootstrapFirstChair(environment: NodeJS.ProcessEnv): Promise<BootstrapOutcome>;
   /** One scheduler tick at the server clock's now. */
@@ -269,8 +277,9 @@ export function compose(options: ApplicationOptions, standIns: StandIns): Compos
   });
   const { accounts, signInCodes } = area2;
   const paymentGateway = options.moduleDependencies?.paymentGateway ?? createFakePaymentGateway();
+  const messageDeliveries = new RecordingMessageDelivery();
   const moduleDependencies: ModuleDependencies = {
-    ...moduleDependenciesFor({ audit, clock, tokens, database }, area2, standIns.chooseTicketingPorts(area2), tickets, paymentGateway),
+    ...moduleDependenciesFor({ audit, clock, tokens, database }, area2, standIns.chooseTicketingPorts(area2), tickets, paymentGateway, messageDeliveries),
     ...options.moduleDependencies,
   };
   const registry = registryFor(options, moduleDependencies);
@@ -292,7 +301,7 @@ export function compose(options: ApplicationOptions, standIns: StandIns): Compos
     },
   };
   const systemActions = createSystemActions(resources);
-  const outboxDelivery = new OutboxDeliveryJob(outbox, options.subscribers ?? [], clock);
+  const outboxDelivery = new OutboxDeliveryJob(outbox, [...(options.subscribers ?? []), moduleDependencies.messages.notifier], clock);
   const scheduler = createScheduler({ database, reportFailure: (message) => console.error(message) });
   const jobs = [
     ...composedJobs(moduleDependencies, { database, systemActions, clock, outboxDelivery }),
@@ -329,6 +338,8 @@ export function compose(options: ApplicationOptions, standIns: StandIns): Compos
     registry,
     moduleDependencies,
     payments: moduleDependencies.payments,
+    messages: moduleDependencies.messages,
+    messageDeliveries,
     bootstrapFirstChair: (environment) => bootstrapFirstChair(environment, { accounts, audit, resources }),
     runDueJobs: () => scheduler.runDueJobs(clock.now()),
   };
@@ -379,6 +390,7 @@ function moduleDependenciesFor(
   ports: TicketingPorts,
   tickets: TicketStore,
   paymentGateway: PaymentGateway,
+  messageDeliveries: RecordingMessageDelivery,
 ): ModuleDependencies {
   const { database, ...foundationDependencies } = foundation;
   const cashCustody = createCashCustody({ authorization: area2.accounts.authorization, places: area2.siteRegistry, clock: foundation.clock });
@@ -398,6 +410,13 @@ function moduleDependenciesFor(
     farAwayScans: createFarAwayScanFlags(),
     fees: createFeeCalculator(),
     licensing: area2.licensing,
+    messages: createMessagesAndComplaints({
+      database,
+      tickets,
+      districtOfSite: async (siteId) => (await area2.siteRegistry.locateSite(siteId))?.districtId,
+      delivery: messageDeliveries,
+      clock: foundation.clock,
+    }),
     moneyCheck: createMoneyCheck({ database, tickets, payments, cashCustody, sites: area2.siteRegistry }),
     paymentGateway,
     payments,
