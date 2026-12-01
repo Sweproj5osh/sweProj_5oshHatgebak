@@ -1,85 +1,61 @@
 import { randomUUID } from 'expo-crypto';
+import { useMemo, useState } from 'react';
 import { fetchHandle } from '@5osh-hatgebak/shared-client/fetch-handle';
-import { createInspectorClient, inspectorError, type InspectorClient, type PriorityFlag } from '@5osh-hatgebak/shared-client/inspector/inspector-client';
-import { useMemo, useRef, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
-import { Button, styles } from '../../controls';
+import { createInspectorClient, inspectorError, type PriorityFlag } from '@5osh-hatgebak/shared-client/inspector/inspector-client';
 import type { ScreenProps } from '../../registry';
 import { serverAddress } from '../../server-address';
+import { Badge, Button, Empty, Field, labeller, List, moment, Notice, Page, Panel, Row, shortRef, useRun, type IconName } from '../../ui';
 
-/**
- * Inspector mode, the priority list and the plate look-up (task D7, Zeyad's slice of the team work plan). The list is
- * every flag the server raised for the inspector's zone (an attendant away from the site, a scan far from the site, a
- * licence about to expire), newest first. The plate look-up is the server's logged join: one tap, one audit entry.
- * Without a connection a request is refused with a clear message and nothing is kept on the phone (ADR-09).
- */
-export function InspectorPriority({ token, language }: ScreenProps) {
+/** The inspector's client, made once per session for the screen that uses it. */
+export function useInspectorClient(token: string) {
   const address = serverAddress();
-  const client = useMemo(() => (address ? createInspectorClient(fetchHandle(address), token, randomUUID) : undefined), [address, token]);
-  return client ? <PriorityScreens client={client} language={language} /> : <Text>Server address required.</Text>;
+  return useMemo(() => (address ? createInspectorClient(fetchHandle(address), token, randomUUID) : undefined), [address, token]);
 }
 
-function PriorityScreens({ client, language }: { client: InspectorClient; language: ScreenProps['language'] }) {
-  const label = (english: string, arabic: string) => (language === 'ar' ? arabic : english);
+/**
+ * Inspector mode, the priority list (task D7, Zeyad's slice of the team work plan): every flag the server raised for
+ * the inspector's zone (an attendant away from the site, a scan far from the site, a licence about to expire), newest
+ * first. Without a connection a request is refused with a clear message and nothing is kept on the phone (ADR-09).
+ */
+export function InspectorPriority({ token, language }: ScreenProps) {
+  const client = useInspectorClient(token);
+  const label = labeller(language);
+  const { busy, notice, run } = useRun(inspectorError);
   const [zoneId, setZoneId] = useState('');
   const [flags, setFlags] = useState<readonly PriorityFlag[]>();
-  const [carRef, setCarRef] = useState('');
-  const [siteId, setSiteId] = useState('');
-  const [plate, setPlate] = useState('');
-  const [notice, setNotice] = useState('');
-  const [busy, setBusy] = useState(false);
-  const working = useRef(false);
 
-  async function run(action: () => Promise<void>) {
-    if (working.current) return;
-    working.current = true;
-    setBusy(true);
-    setNotice('');
-    try {
-      await action();
-    } catch (error) {
-      setNotice(inspectorError(error));
-    } finally {
-      working.current = false;
-      setBusy(false);
-    }
-  }
-
-  const action = (name: string, work: () => Promise<void>, disabled = false) => <Button label={name} disabled={busy || disabled} onPress={() => void run(work)} />;
-  const field = (name: string, value: string, change: (text: string) => void) => (
-    <View>
-      <Text>{name}</Text>
-      <TextInput accessibilityLabel={name} style={styles.input} autoCorrect={false} value={value} onChangeText={change} editable={!busy} />
-    </View>
-  );
-  const describe = (flag: PriorityFlag): string => {
+  if (!client) return <Page><Empty icon="lan-disconnect" title="Server address required." /></Page>;
+  const describe = (flag: PriorityFlag): { icon: IconName; title: string; detail: string } => {
     switch (flag.kind) {
       case 'off site':
-        return `${label('Attendant away from the site', 'سايس بعيد عن الموقف')} · ${flag.attendantId} · ${flag.siteId}`;
+        return { icon: 'map-marker-off-outline', title: label('Attendant away from the site', 'سايس بعيد عن الموقف'), detail: `${label('Attendant', 'السايس')} ${shortRef(flag.attendantId ?? '')}  ·  ${label('Site', 'الموقف')} ${shortRef(flag.siteId ?? '')}` };
       case 'far-away scan':
-        return `${label('Scan far from the site', 'مسح بعيد عن الموقف')} · ${flag.distanceMeters} m · ${flag.siteId} · ${label('ticket', 'تذكرة')} ${flag.ticketId}`;
+        return { icon: 'map-marker-distance', title: label('Scan far from the site', 'مسح بعيد عن الموقف'), detail: `${flag.distanceMeters} ${label('m', 'م')}  ·  ${label('Site', 'الموقف')} ${shortRef(flag.siteId ?? '')}  ·  ${label('ticket', 'تذكرة')} ${shortRef(flag.ticketId ?? '')}` };
       case 'licence expiring':
-        return `${label('Licence expiring', 'رخصة على وشك الانتهاء')} · ${flag.attendantId} · ${label('expires', 'تنتهي')} ${new Date(flag.expiresAt ?? '').toLocaleDateString(language)}${flag.siteId === undefined ? '' : ` · ${flag.siteId}`}`;
+        return { icon: 'card-account-details-outline', title: label('Licence expiring', 'رخصة على وشك الانتهاء'), detail: `${label('Attendant', 'السايس')} ${shortRef(flag.attendantId ?? '')}  ·  ${label('expires', 'تنتهي')} ${moment(flag.expiresAt ?? '', language, 'date')}` };
     }
   };
+  const load = () => run(async () => setFlags(await client.priorityList(zoneId.trim())));
 
   return (
-    <>
-      <Text accessibilityRole="header" style={styles.heading}>{label('Priority list', 'قائمة الأولوية')}</Text>
-      {notice !== '' && <Text accessibilityLiveRegion="polite">{notice}</Text>}
-      {field(label('Zone reference', 'معرف المنطقة الفرعية'), zoneId, setZoneId)}
-      {action(label('Show the flags', 'اعرض الإشارات'), async () => setFlags(await client.priorityList(zoneId.trim())), !zoneId.trim())}
-      {flags?.length === 0 && <Text>{label('Nothing flagged in this zone.', 'لا توجد إشارات في هذه المنطقة.')}</Text>}
-      {flags?.map((flag, index) => (
-        <Text key={`${flag.kind}-${flag.ticketId ?? flag.licenceId ?? flag.attendantId ?? index}`}>
-          {index + 1}. {new Date(flag.raisedAt).toLocaleString(language)} · {describe(flag)}
-        </Text>
-      ))}
-      <Text accessibilityRole="header" style={styles.heading}>{label('Plate look-up', 'البحث عن لوحة')}</Text>
-      {field(label('Car reference', 'معرف السيارة'), carRef, (text) => { setCarRef(text); setPlate(''); })}
-      {field(label('Site reference', 'معرف الموقف'), siteId, (text) => { setSiteId(text); setPlate(''); })}
-      {action(label('Look up the plate (logged)', 'ابحث عن اللوحة (يُسجَّل)'), async () => setPlate(await client.lookUpPlate(carRef.trim(), siteId.trim())), !carRef.trim() || !siteId.trim())}
-      {plate !== '' && <Text>{label('Plate', 'اللوحة')}: {plate}</Text>}
-    </>
+    <Page onRefresh={zoneId.trim() ? () => void load() : undefined}>
+      <Panel>
+        <Field label={label('Zone reference', 'معرف المنطقة الفرعية')} value={zoneId} onChangeText={setZoneId} editable={!busy} />
+        <Button icon="alert-circle-outline" busy={busy} disabled={!zoneId.trim()} label={label('Show the flags', 'اعرض الإشارات')} onPress={() => void load()} />
+      </Panel>
+      <Notice notice={notice} />
+      {flags?.length === 0 && <Empty icon="check-circle-outline" title={label('Nothing flagged in this zone.', 'لا توجد إشارات في هذه المنطقة.')} />}
+      {flags && flags.length > 0 && (
+        <List>
+          {flags.map((flag, index) => {
+            const shown = describe(flag);
+            return (
+              <Row key={`${flag.kind}-${flag.ticketId ?? flag.licenceId ?? flag.attendantId ?? index}`} leading={<Badge icon={shown.icon} tone={flag.kind === 'licence expiring' ? 'warning' : 'danger'} />}
+                title={shown.title} subtitle={`${moment(flag.raisedAt, language)}\n${shown.detail}`} />
+            );
+          })}
+        </List>
+      )}
+    </Page>
   );
 }

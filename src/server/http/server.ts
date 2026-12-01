@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import { createServer as createPlainServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createServer, type Server } from 'node:https';
 import type { RequestHandler } from './handle-request';
 import type { HttpResponse, HttpMethod } from '../shared/operation-contract';
@@ -9,6 +9,8 @@ const METHODS: readonly HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']
 
 export const TLS_CERT_PATH_VARIABLE = 'TLS_CERT_PATH';
 export const TLS_KEY_PATH_VARIABLE = 'TLS_KEY_PATH';
+/** Set to `true` only on a host whose edge ends HTTPS and forwards over the host's encrypted private network (ADR-31). */
+export const TLS_ENDS_AT_HOST_EDGE_VARIABLE = 'TLS_ENDS_AT_HOST_EDGE';
 
 /** The server's certificate and private key, as PEM text. */
 export interface TlsCertificate {
@@ -37,20 +39,46 @@ async function readPem(environment: NodeJS.ProcessEnv, variable: string): Promis
   }
 }
 
+/** Whether the host's edge ends HTTPS for this server (ADR-31); anything but `true` keeps HTTPS here (ADR-22). */
+export function tlsEndsAtHostEdge(environment: NodeJS.ProcessEnv): boolean {
+  return environment[TLS_ENDS_AT_HOST_EDGE_VARIABLE] === 'true';
+}
+
 /** The humble adapter between Node's https module and the pipeline: parse, hand over, serialise. No rules here. */
 export function createHttpsServer(handle: RequestHandler, certificate: TlsCertificate): Server {
-  return createServer({ cert: certificate.cert, key: certificate.key }, async (incoming, outgoing) => {
+  return createServer({ cert: certificate.cert, key: certificate.key }, listenerFor(handle, clientAddressOf));
+}
+
+/**
+ * The same adapter behind a host edge that ends HTTPS (ADR-31). The edge overwrites `x-forwarded-proto` and
+ * `x-real-ip` on every request it forwards, so a request without both did not come through the edge and is refused,
+ * and the client's address is the edge's `x-real-ip`, not the socket's (the edge's own address would put every caller
+ * under one sign-in rate limit).
+ */
+export function createHostEdgeServer(handle: RequestHandler): ReturnType<typeof createPlainServer> {
+  const serveThroughEdge = listenerFor(handle, forwardedClientAddressOf);
+  return createPlainServer((incoming, outgoing) => {
+    if (incoming.headers['x-forwarded-proto'] !== 'https' || typeof incoming.headers['x-real-ip'] !== 'string') {
+      writeJson(outgoing, 403, { error: 'only HTTPS requests forwarded by the host edge are served' });
+      return;
+    }
+    void serveThroughEdge(incoming, outgoing);
+  });
+}
+
+function listenerFor(handle: RequestHandler, addressOf: (incoming: IncomingMessage) => string) {
+  return async (incoming: IncomingMessage, outgoing: ServerResponse): Promise<void> => {
     try {
-      const request = await toHttpRequest(incoming);
+      const request = await toHttpRequest(incoming, addressOf);
       const response = await handle(request);
       writeResponse(outgoing, response);
     } catch (error) {
       writeJson(outgoing, 400, { error: error instanceof Error ? error.message : 'unreadable request' });
     }
-  });
+  };
 }
 
-async function toHttpRequest(incoming: IncomingMessage): Promise<HttpRequest> {
+async function toHttpRequest(incoming: IncomingMessage, addressOf: (incoming: IncomingMessage) => string): Promise<HttpRequest> {
   const url = new URL(incoming.url ?? '/', 'https://localhost');
   const rawBody = await readBody(incoming);
   return {
@@ -58,7 +86,7 @@ async function toHttpRequest(incoming: IncomingMessage): Promise<HttpRequest> {
     path: url.pathname,
     query: Object.fromEntries(url.searchParams),
     headers: lowerCaseHeaders(incoming),
-    address: clientAddressOf(incoming),
+    address: addressOf(incoming),
     ...(rawBody === '' ? {} : { body: JSON.parse(rawBody) as unknown }),
   };
 }
@@ -76,6 +104,10 @@ function clientAddressOf(incoming: IncomingMessage): string {
     throw new Error('the connection closed before its address could be read');
   }
   return address;
+}
+
+function forwardedClientAddressOf(incoming: IncomingMessage): string {
+  return incoming.headers['x-real-ip'] as string;
 }
 
 function lowerCaseHeaders(incoming: IncomingMessage): Record<string, string> {

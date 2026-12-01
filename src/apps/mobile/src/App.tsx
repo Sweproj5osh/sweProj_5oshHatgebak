@@ -1,61 +1,87 @@
+import {
+  IBMPlexSansArabic_400Regular,
+  IBMPlexSansArabic_500Medium,
+  IBMPlexSansArabic_600SemiBold,
+  IBMPlexSansArabic_700Bold,
+  useFonts,
+} from '@expo-google-fonts/ibm-plex-sans-arabic';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
-import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
-import { screens, type Language, type Mode } from './registry';
-import { Button, styles } from './controls';
-import { SignIn, type Session } from './SignIn';
-import { DriverPreview } from './features/driver/DriverHome';
+import { useEffect, useState } from 'react';
+import { BackHandler, Platform, ScrollView, View } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DRIVER_PREVIEW_TOKEN } from './features/driver/driver-session';
+import type { Mode } from './registry';
 import { serverAddress } from './server-address';
+import { SignIn, type Session } from './SignIn';
+import { Button, labeller, LanguageContext, Notice, space, useTheme, type Language } from './ui';
+import { LanguageSwitch, Welcome } from './Welcome';
+import { Workspace } from './Workspace';
 
 const web = Platform.OS === 'web';
-const homeScreens = screens.filter(screen => screen.key === screen.role + '-home');
 
 export function App() {
+  const [fontsLoaded] = useFonts({ IBMPlexSansArabic_400Regular, IBMPlexSansArabic_500Medium, IBMPlexSansArabic_600SemiBold, IBMPlexSansArabic_700Bold });
+  return (
+    <SafeAreaProvider>
+      <StatusBar style="auto" />
+      {fontsLoaded && <Shell />}
+    </SafeAreaProvider>
+  );
+}
+
+function Shell() {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const [language, setLanguage] = useState<Language>('en');
   const [mode, setMode] = useState<Mode | undefined>(web ? 'committee' : undefined);
   const [session, setSession] = useState<Session>();
-  const [preview, setPreview] = useState(false);
-  const [selected, select] = useState<string>();
-  const arabic = language === 'ar';
+  const label = labeller(language);
   const address = serverAddress();
   const canPreview = __DEV__ && !web && mode === 'driver';
   const httpsAddress = address?.startsWith('https://') ? address : undefined;
-  const available = screens.filter(screen => screen.role === session?.mode);
-  const current = available.find(screen => screen.key === selected) ?? available[0];
+  const toggleLanguage = () => setLanguage(language === 'ar' ? 'en' : 'ar');
   const reset = () => {
     setSession(undefined);
-    setPreview(false);
-    select(undefined);
     setMode(web ? 'committee' : undefined);
   };
-  return <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-    <StatusBar style="dark" />
-    <View style={[styles.card, { direction: arabic ? 'rtl' : 'ltr' }]}>
-      <View style={styles.bar}>
-        <Text style={styles.brand}>5osh Hatgebak</Text>
-        <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setLanguage(arabic ? 'en' : 'ar')}>
-          <Text style={styles.link}>{arabic ? 'English' : 'العربية'}</Text>
-        </Pressable>
+
+  useEffect(() => {
+    if (session || mode === undefined || web) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setMode(undefined);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [session, mode]);
+
+  return (
+    <LanguageContext.Provider value={language}>
+      <View style={{ flex: 1, backgroundColor: theme.page, direction: language === 'ar' ? 'rtl' : 'ltr' }}>
+        {session ? (
+          <Workspace key={session.token} session={session} onSignOut={reset} onToggleLanguage={toggleLanguage} />
+        ) : (
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: space.lg, paddingTop: insets.top + space.xl, paddingBottom: insets.bottom + space.xl }}>
+            <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center', gap: space.xl }}>
+              {mode === undefined ? (
+                <Welcome onChoose={setMode} onToggleLanguage={toggleLanguage} />
+              ) : (
+                <>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    {web ? <View /> : <Button kind="quiet" compact icon={language === 'ar' ? 'arrow-right' : 'arrow-left'} label={label('Back', 'رجوع')} onPress={reset} />}
+                    <LanguageSwitch onToggle={toggleLanguage} />
+                  </View>
+                  {httpsAddress || canPreview ? (
+                    <SignIn key={mode} address={httpsAddress} mode={mode} onSession={setSession}
+                      onDriverPreview={canPreview ? () => setSession({ mode: 'driver', token: DRIVER_PREVIEW_TOKEN, preview: true }) : undefined} />
+                  ) : (
+                    <Notice notice={{ tone: 'info', text: label('Set EXPO_PUBLIC_API_URL to your HTTPS server address to sign in.', 'اضبط عنوان الخادم الآمن في EXPO_PUBLIC_API_URL لتسجيل الدخول.') }} />
+                  )}
+                </>
+              )}
+            </View>
+          </ScrollView>
+        )}
       </View>
-      {canPreview && preview ? <>
-        <DriverPreview language={language} />
-        <Button label={arabic ? 'الرجوع' : 'Back'} onPress={reset} />
-      </> : session && current ? <>
-        <Text accessibilityRole="header" style={styles.heading}>{current.title[language]}</Text>
-        {available.filter(screen => screen !== current).map(screen =>
-          <Button key={screen.key} label={screen.title[language]} onPress={() => select(screen.key)} />)}
-        <current.component language={language} token={session.token} />
-        <Button label={arabic ? 'تسجيل الخروج' : 'Sign out'} onPress={reset} />
-      </> : mode === undefined ? <>
-        <Text accessibilityRole="header" style={styles.heading}>{arabic ? 'اختر دورك' : 'Choose your role'}</Text>
-        {homeScreens.map(screen => <Button key={screen.key} label={screen.title[language]} onPress={() => setMode(screen.role)} />)}
-      </> : <>
-        <Text accessibilityRole="header" style={styles.heading}>{homeScreens.find(screen => screen.role === mode)?.title[language]}</Text>
-        {(httpsAddress || canPreview) ? <SignIn key={mode} address={httpsAddress} mode={mode} arabic={arabic}
-          onSession={setSession} onDriverPreview={canPreview ? () => setPreview(true) : undefined} />
-          : <Text>{arabic ? 'اضبط عنوان الخادم الآمن في EXPO_PUBLIC_API_URL لتسجيل الدخول.' : 'Set EXPO_PUBLIC_API_URL to your HTTPS server address to sign in.'}</Text>}
-        {!web && <Button label={arabic ? 'الرجوع' : 'Back'} onPress={reset} />}
-      </>}
-    </View>
-  </ScrollView>;
+    </LanguageContext.Provider>
+  );
 }

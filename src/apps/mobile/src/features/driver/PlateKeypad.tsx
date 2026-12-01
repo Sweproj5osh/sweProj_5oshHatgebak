@@ -1,5 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { Language } from '../../registry';
+import { Pressable, Text as NativeText, View } from 'react-native';
+import { fonts, Icon, labeller, radius, space, Text, useLanguage, useTheme } from '../../ui';
 
 /** The seventeen letters Egyptian plates use, and the Eastern Arabic digits, as printed on the plate. */
 const PLATE_LETTERS = ['أ', 'ب', 'ج', 'د', 'ر', 'س', 'ص', 'ط', 'ع', 'ف', 'ق', 'ل', 'م', 'ن', 'هـ', 'و', 'ي'] as const;
@@ -12,30 +12,26 @@ const KEY_TEXT: Readonly<Record<string, string>> = { 'هـ': 'ه' };
  * plate as it is printed, without hunting for the letters on a phone keyboard. The server canonicalises the text
  * (digits to Western, every alef bare), so the plate entered as "ب ج د ١٢٣" is kept as "بجد123".
  */
-export function PlateKeypad({ language, disabled, onKey, onBackspace }: { language: Language; disabled: boolean; onKey: (text: string) => void; onBackspace: () => void }) {
+export function PlateKeypad({ disabled, onKey, onBackspace }: { disabled: boolean; onKey: (text: string) => void; onBackspace: () => void }) {
+  const theme = useTheme();
+  const label = labeller(useLanguage());
   const key = (text: string) => (
-    <Pressable key={text} accessibilityRole="button" disabled={disabled} style={({ pressed }) => [styles.key, (pressed || disabled) && styles.dim]} onPress={() => onKey(KEY_TEXT[text] ?? text)}>
-      <Text style={styles.keyText}>{text}</Text>
+    <Pressable key={text} accessibilityRole="button" accessibilityLabel={text} disabled={disabled} onPress={() => onKey(KEY_TEXT[text] ?? text)}
+      style={({ pressed }) => ({ width: 46, height: 46, borderRadius: radius.control, borderWidth: 1, borderColor: theme.line, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? theme.accentSoft : theme.surface, opacity: disabled ? 0.5 : 1 })}>
+      <NativeText style={{ fontFamily: fonts.semibold, fontSize: 20, color: theme.ink }}>{text}</NativeText>
     </Pressable>
   );
   return (
-    <View style={{ gap: 6 }}>
-      <Text>{language === 'ar' ? 'لوحة مصرية: الحروف ثم الأرقام' : 'Egyptian plate: letters, then digits'}</Text>
-      <View style={styles.row}>{PLATE_LETTERS.map(key)}</View>
-      <View style={styles.row}>
+    <View style={{ gap: space.sm }}>
+      <Text variant="caption" tone="muted">{label('Egyptian plate: letters, then digits', 'لوحة مصرية: الحروف ثم الأرقام')}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, direction: 'rtl' }}>{PLATE_LETTERS.map(key)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, direction: 'rtl' }}>
         {PLATE_DIGITS.map(key)}
-        <Pressable accessibilityRole="button" accessibilityLabel={language === 'ar' ? 'حذف' : 'Backspace'} disabled={disabled} style={({ pressed }) => [styles.key, styles.wide, (pressed || disabled) && styles.dim]} onPress={onBackspace}>
-          <Text style={styles.keyText}>⌫</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={label('Backspace', 'حذف')} disabled={disabled} onPress={onBackspace}
+          style={({ pressed }) => ({ minWidth: 98, height: 46, borderRadius: radius.control, borderWidth: 1, borderColor: theme.line, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? theme.sunken : theme.surface, opacity: disabled ? 0.5 : 1 })}>
+          <Icon name="backspace-outline" />
         </Pressable>
       </View>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  key: { minWidth: 40, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: '#788c82', alignItems: 'center' },
-  wide: { minWidth: 64 },
-  keyText: { fontSize: 20 },
-  dim: { opacity: 0.5 },
-});
