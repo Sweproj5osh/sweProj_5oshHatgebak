@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { EventPublisher } from '../../../shared/events/event';
-import type { ApprovalRequestId, PersonId } from '../../../shared/identifiers';
+import type { ApprovalRequestId, LicenceId, PersonId } from '../../../shared/identifiers';
 import type { RequestId } from '../../../shared/request-id';
 import { fail, succeed, type Result } from '../../../shared/result';
 import type { TableAccess } from '../../../shared/unit-of-work';
@@ -96,9 +96,13 @@ export class ApprovalDeskService implements ApprovalDesk {
   }
 
   private async applyChange(approved: ApprovalRequest): Promise<Result<void, ApplyRefusal>> {
+    if (approved.kind === 'unpaid block hours') {
+      // Ticketing keeps the hours in its own table, so a scan never waits on this module (Rule D, ADR-30).
+      await this.dependencies.unpaidBlock.setHours(this.tables, approved.change.hours, approved.approvalRequestId, approved.decidedAt ?? this.dependencies.clock.now().toISOString());
+      return succeed(undefined);
+    }
     if (approved.kind !== 'price change') {
-      // Licences are connected in step 4 of the team work plan; until then a licence change is never approved.
-      return fail('licence changes are not connected yet');
+      return this.applyLicenceChange(approved, approved.change.licenceId);
     }
     const reads = new ApprovalReadsService(this.tables);
     const prices = createPriceList({ tables: this.tables, isApproved: (approvalRequestId, version) => reads.isApproved(approvalRequestId, priceChangeOf(version)) });
@@ -110,6 +114,26 @@ export class ApprovalDeskService implements ApprovalDesk {
     };
     const outcome = await prices.applyApprovedVersion(version, approved.approvalRequestId);
     return outcome.applied ? succeed(undefined) : fail('could not apply the change');
+  }
+
+  /**
+   * Lino's licences make the move in this unit of work: suspended or revoked (the shift closes, the attendant is refused
+   * on the next call), or, for a reinstatement, a new valid licence beside the revoked one (task C19).
+   */
+  private async applyLicenceChange(approved: ApprovalRequest, licenceId: LicenceId): Promise<Result<void, ApplyRefusal>> {
+    const unitOfWork = { transaction: this.tables, events: this.events };
+    const { licences } = this.dependencies;
+    const outcome =
+      approved.kind === 'licence reinstatement'
+        ? await licences.reinstate(unitOfWork, licenceId, approved.approvalRequestId, approved.decidedBy ?? approved.requesterId)
+        : await licences.applyApprovedStateChange(unitOfWork, licenceId, approved.kind === 'licence suspension' ? 'suspended' : 'revoked', approved.approvalRequestId);
+    if (outcome.ok) {
+      return succeed(undefined);
+    }
+    if (outcome.error === 'unknown licence') {
+      return fail('unknown licence');
+    }
+    return fail(outcome.error === 'not a permitted change' || outcome.error === 'already licensed' ? 'not a permitted licence change' : 'could not apply the change');
   }
 
   /** The request, when this person may decide it now; otherwise the first reason they may not. */
@@ -159,6 +183,10 @@ export class ApprovalDeskService implements ApprovalDesk {
     if (requested.kind === 'price change') {
       return { siteId: requested.change.siteId };
     }
+    if (requested.kind === 'unpaid block hours') {
+      // System-wide: only the Chair acts system-wide, so a member's request is refused and the Chair's is direct.
+      return {};
+    }
     const siteId = await this.dependencies.siteOfLicence(requested.change.licenceId);
     return siteId === undefined ? {} : { siteId };
   }
@@ -191,7 +219,10 @@ function asksForTheSameChange(stored: RequestedChange, requested: RequestedChang
       stored.change.dailyCap === requested.change.dailyCap
     );
   }
-  if (stored.kind === 'price change' || requested.kind === 'price change') {
+  if (stored.kind === 'unpaid block hours' && requested.kind === 'unpaid block hours') {
+    return stored.change.hours === requested.change.hours;
+  }
+  if (stored.kind === 'price change' || requested.kind === 'price change' || stored.kind === 'unpaid block hours' || requested.kind === 'unpaid block hours') {
     return false;
   }
   return stored.kind === requested.kind && stored.change.licenceId === requested.change.licenceId;
@@ -208,6 +239,9 @@ function problemWith(requested: RequestedChange, reason: string): ApprovalRefusa
     if (![firstHourFee, eachLaterHourFee, dailyCap].every((amount) => Number.isInteger(amount) && amount >= 0)) {
       return 'prices must be whole pounds, zero or more';
     }
+  }
+  if (requested.kind === 'unpaid block hours' && !(Number.isInteger(requested.change.hours) && requested.change.hours > 0)) {
+    return 'hours must be a whole number above zero';
   }
   return undefined;
 }

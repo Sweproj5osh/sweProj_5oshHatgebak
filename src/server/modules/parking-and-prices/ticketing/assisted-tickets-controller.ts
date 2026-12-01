@@ -1,6 +1,7 @@
 import { refuse, respond, type Operation, type WriteOperation } from '../../../shared/operation-contract';
 import type { Actor } from '../../../shared/identifiers';
 import type { ClockedInAttendant, TicketClosing, TicketOpening } from './index';
+import type { UnpaidBlock } from './unpaid-block';
 import { STATUS_FOR_CLOSE_REFUSAL, TICKET_CLOSED_TOPIC, feeAuditDetail, STATUS_FOR_OPEN_REFUSAL } from './tickets-controller';
 import { SAMPLE_CAR, SAMPLE_ENTRY_CODE, SAMPLE_EXIT_CODE, SAMPLE_SITE, SAMPLE_TICKET, type SampleSeeder } from './sample-rows';
 
@@ -11,11 +12,12 @@ import { SAMPLE_CAR, SAMPLE_ENTRY_CODE, SAMPLE_EXIT_CODE, SAMPLE_SITE, SAMPLE_TI
  * body; the body schema has no optional field, so an empty text means no photo. The Staff App is where a photo is made
  * mandatory, because the photo store may fail without stopping parking (ADR-03).
  */
-export function createAssistedTicketOperations(opening: TicketOpening, closing: TicketClosing, seedSampleTicket: SampleSeeder): readonly Operation[] {
-  return [openAssisted(opening), closeAssisted(closing, seedSampleTicket)];
+export function createAssistedTicketOperations(opening: TicketOpening, closing: TicketClosing, seedSampleTicket: SampleSeeder, unpaidBlock?: UnpaidBlock): readonly Operation[] {
+  return [openAssisted(opening, unpaidBlock), closeAssisted(closing, seedSampleTicket)];
 }
 
-function openAssisted(opening: TicketOpening): WriteOperation {
+/** The answer also says what the car owes on tickets unpaid past the block time (ADR-30), so the attendant collects it. */
+function openAssisted(opening: TicketOpening, unpaidBlock?: UnpaidBlock): WriteOperation {
   return {
     kind: 'write',
     name: 'ticketing.openAssistedTicket',
@@ -37,7 +39,8 @@ function openAssisted(opening: TicketOpening): WriteOperation {
       if (!opened.ok) {
         return { response: refuse(STATUS_FOR_OPEN_REFUSAL[opened.error], opened.error) };
       }
-      return { response: respond(201, { ticket: opened.value }), audit: { subjectPersonIds: [driverRef] } };
+      const owedByCar = unpaidBlock === undefined ? 0 : (await unpaidBlock.debtOf(transaction, { carRef: opened.value.carRef })).owed;
+      return { response: respond(201, { ticket: opened.value, owedByCar }), audit: { subjectPersonIds: [driverRef] } };
     },
   };
 }

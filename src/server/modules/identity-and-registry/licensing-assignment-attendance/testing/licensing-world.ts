@@ -5,6 +5,7 @@ import type { DomainEvent, EventPublisher } from '../../../../shared/events/even
 import type { ApprovalRequestId, DistrictId, LicenceId, PersonId, Role, SiteId, ZoneId } from '../../../../shared/identifiers';
 import type { Result } from '../../../../shared/result';
 import type { TokenIssuer } from '../../../../shared/token-issuer';
+import type { TableAccess, Transaction } from '../../../../shared/unit-of-work';
 import {
   createAccountsAndAccessControl,
   createAccountsStores,
@@ -31,7 +32,7 @@ export class FakeApprovals implements ApprovalVerifier {
     this.approved.set(approvalRequestId, { licenceId, to });
   }
 
-  async isApproved(approvalRequestId: ApprovalRequestId, change: { readonly licenceId: LicenceId; readonly to: LicenceState }): Promise<boolean> {
+  async isApproved(_tables: TableAccess, approvalRequestId: ApprovalRequestId, change: { readonly licenceId: LicenceId; readonly to: LicenceState }): Promise<boolean> {
     const approvedChange = this.approved.get(approvalRequestId);
     return approvedChange?.licenceId === change.licenceId && approvedChange.to === change.to;
   }
@@ -124,7 +125,7 @@ export async function createLicensingWorld(): Promise<LicensingWorld> {
 }
 
 /** A unit of work for an approved licence change in these tests: the world's own database and a recording publisher. */
-export function approvalUnitOfWork(world: LicensingWorld): ApprovalUnitOfWork & { readonly events: RecordingEventPublisher } {
+export function approvalUnitOfWork(world: LicensingWorld): ApprovalUnitOfWork & { readonly transaction: Transaction; readonly events: RecordingEventPublisher } {
   return { transaction: world.database.begin(), events: new RecordingEventPublisher() };
 }
 

@@ -57,6 +57,7 @@ export type LicenceStateChangeRow = LicenceStateChange;
 export interface LicencesStore {
   add(tables: TableAccess, licence: LicenceRow): Promise<void>;
   find(tables: TableAccess, licenceId: LicenceId): Promise<LicenceRow | undefined>;
+  /** The attendant's latest licence (a reinstatement adds a new one beside the revoked one). */
   ofAttendant(tables: TableAccess, attendantId: PersonId): Promise<LicenceRow | undefined>;
   /** Every licence ever issued, oldest first. */
   all(tables: TableAccess): Promise<readonly LicenceRow[]>;

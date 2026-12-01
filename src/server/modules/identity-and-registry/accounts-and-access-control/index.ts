@@ -118,6 +118,13 @@ export interface PlateReadRequest {
 /** "not resolvable": no such car, or its owner was erased; the ticket keeps the reference all the same. */
 export type PlateReadRefusal = 'refused' | 'not resolvable';
 
+/** Who asks for whose name, and the site the person works at (absent: a system-wide matter, the Chair's alone). */
+export interface NameReadRequest {
+  readonly reader: PersonId;
+  readonly personId: PersonId;
+  readonly siteId?: SiteId;
+}
+
 /** A plate served by the logged join, with what the pipeline's audit entry names: the owner and the site's district. */
 export interface ServedPlate {
   readonly plate: string;
@@ -165,6 +172,12 @@ export interface PersonalData {
    * declares `logged: true` and names the owner as the entry's subject; this module never appends an entry itself.
    */
   readPlate(request: PlateReadRequest): Promise<Result<ServedPlate, PlateReadRefusal>>;
+  /**
+   * The same logged join for a staff member's name (Rule F): a reader with scope over the place the person works (the
+   * Chair anywhere, a member in their district; no place means only the Chair) gets the name. The read that calls this
+   * declares `logged: true` and names the person as the entry's subject; an erased person no longer resolves.
+   */
+  readName(request: NameReadRequest): Promise<Result<string, PlateReadRefusal>>;
   /** "Car X is registered at site Y" (P28 #31, task A16), written by a Member of the site's district or the Chair. */
   registerResidency(actor: PersonId, carRef: CarRef, siteId: SiteId): Promise<Result<void, ResidencyRefusal>>;
   /** Answered to the fee calculator through the composition root; nobody is a resident until a Member says so. */

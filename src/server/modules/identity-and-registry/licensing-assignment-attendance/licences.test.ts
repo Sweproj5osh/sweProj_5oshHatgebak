@@ -126,3 +126,49 @@ describe('A11 report', () => {
     );
   });
 });
+
+/** An approved reinstate request the way Approvals applies it: inside a unit of work that is then committed. */
+async function reinstateApproved(revokedLicence: LicenceId, approvalRequestId: string) {
+  const unitOfWork = approvalUnitOfWork(world);
+  const outcome = await world.licensing.licences.reinstate(unitOfWork, revokedLicence, approvalRequestId, world.chair);
+  await (outcome.ok ? unitOfWork.transaction.commit() : unitOfWork.transaction.rollback());
+  return outcome;
+}
+
+describe('C19 reinstate: a revoked attendant returns only with a new licence', () => {
+  beforeEach(async () => {
+    world.approvals.approve('approval-revoke', licenceId, 'revoked');
+    valueOf(await applyApproved(licenceId, 'revoked', 'approval-revoke'));
+  });
+
+  it('issues a new valid licence through an approved request; the old one stays revoked; the attendant may work again', async () => {
+    world.approvals.approve('approval-reinstate', licenceId, 'valid');
+
+    const newLicenceId = valueOf(await reinstateApproved(licenceId, 'approval-reinstate'));
+
+    expect(newLicenceId).not.toBe(licenceId);
+    expect(await world.licensing.licences.licenceOf(attendant)).toBe(newLicenceId);
+    expect(await world.licensing.licences.statusOf(attendant)).toBe('valid');
+    expect((await world.licensing.licences.history(licenceId)).at(-1)?.to).toBe('revoked');
+    expect(await world.licensing.licences.history(newLicenceId)).toMatchObject([{ from: null, to: 'valid', approvalRequestId: 'approval-reinstate' }]);
+    expect(await world.accounts.authorization.liveStatus(attendant)).toBe('active');
+  });
+
+  it('refuses without an approved request, and leaves the attendant revoked', async () => {
+    expect(await reinstateApproved(licenceId, 'request-never-approved')).toEqual({ ok: false, error: 'needs an approved request' });
+    expect(await world.licensing.licences.statusOf(attendant)).toBe('revoked');
+  });
+
+  it('refuses a licence that is not revoked, an unknown licence, and reinstating the same revoked licence twice', async () => {
+    const other = await createPerson(world, 'attendant');
+    valueOf(await world.licensing.assignments.assignAttendantToSite(world.memberOfDistrictOne, other, world.siteOne, 'morning'));
+    const validLicence = valueOf(await world.licensing.licences.issueLicence(world.memberOfDistrictOne, other));
+    world.approvals.approve('approval-not-revoked', validLicence, 'valid');
+    world.approvals.approve('approval-reinstate', licenceId, 'valid');
+
+    expect(await reinstateApproved(validLicence, 'approval-not-revoked')).toEqual({ ok: false, error: 'not a permitted change' });
+    expect(await reinstateApproved('licence-nobody-issued', 'approval-reinstate')).toEqual({ ok: false, error: 'unknown licence' });
+    valueOf(await reinstateApproved(licenceId, 'approval-reinstate'));
+    expect(await reinstateApproved(licenceId, 'approval-reinstate')).toEqual({ ok: false, error: 'already licensed' });
+  });
+});

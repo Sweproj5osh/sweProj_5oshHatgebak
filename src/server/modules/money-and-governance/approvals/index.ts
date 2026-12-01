@@ -11,8 +11,10 @@ import type { Operation } from '../../../shared/operation-contract';
 import type { Result } from '../../../shared/result';
 import type { TableAccess } from '../../../shared/unit-of-work';
 import type { Authorization } from '../../identity-and-registry/accounts-and-access-control/index';
+import type { ApprovalVerifier, LicenceState, LicenceStatus } from '../../identity-and-registry/licensing-assignment-attendance/index';
 import type { SiteRegistry } from '../../identity-and-registry/sites-and-areas/index';
 import type { Money, PriceVersion } from '../../parking-and-prices/committee-prices/index';
+import type { UnpaidBlock } from '../../parking-and-prices/ticketing/index';
 import { ApprovalDeskService, ApprovalReadsService } from './approval-desk';
 import { approvalRequestsOperation, approveRequestOperation, fileRequestOperation, rejectRequestOperation } from './approvals-controller';
 import { seedCommitteeAndSite, seedPendingSampleRequest } from './sample-rows';
@@ -25,7 +27,10 @@ export interface PriceChange {
   readonly dailyCap: Money;
 }
 
-/** The licence a suspension or revocation is about; the kind of request says which move. */
+/**
+ * The licence a suspension, revocation or reinstatement is about; the kind of request says which. A reinstatement names
+ * the revoked licence: its attendant gets a new licence and the revoked one stays revoked (task C19).
+ */
 export interface LicenceChange {
   readonly licenceId: LicenceId;
 }
@@ -34,7 +39,14 @@ export interface LicenceChange {
 export type RequestedChange =
   | { readonly kind: 'price change'; readonly change: PriceChange }
   | { readonly kind: 'licence suspension'; readonly change: LicenceChange }
-  | { readonly kind: 'licence revocation'; readonly change: LicenceChange };
+  | { readonly kind: 'licence revocation'; readonly change: LicenceChange }
+  | { readonly kind: 'licence reinstatement'; readonly change: LicenceChange }
+  | { readonly kind: 'unpaid block hours'; readonly change: BlockHoursChange };
+
+/** The hours a ticket may stay unpaid after it closes before it blocks the driver and the car (ADR-30); the Chair's. */
+export interface BlockHoursChange {
+  readonly hours: number;
+}
 
 export type ApprovableKind = RequestedChange['kind'];
 export type ApprovalState = 'pending' | 'approved' | 'rejected';
@@ -57,6 +69,7 @@ export type ApprovalRequest = RequestedChange & {
 export type ApprovalRefusal =
   | 'reason required'
   | 'prices must be whole pounds, zero or more'
+  | 'hours must be a whole number above zero'
   | 'not allowed here'
   | 'unknown request'
   | 'cannot approve own request'
@@ -68,7 +81,7 @@ export type ApprovalRefusal =
  * Why an approved change could not be applied. "Approved" and "applied" happen in one transaction (ARCHITECTURE_RULES
  * §8), so the whole approval is then refused and the entry point rolls it back: the request stays pending.
  */
-export type ApplyRefusal = 'could not apply the change' | 'licence changes are not connected yet';
+export type ApplyRefusal = 'could not apply the change' | 'unknown licence' | 'not a permitted licence change';
 
 /** The writes, bound to one unit of work so the request, the applied change and the audit entry commit together (Rule E). */
 export interface ApprovalDesk {
@@ -103,6 +116,10 @@ export interface ApprovalsDependencies {
   readonly siteOfLicence: (licenceId: LicenceId) => Promise<SiteId | undefined>;
   /** The district a site belongs to, for the audit entry the district's members read. */
   readonly places: Pick<SiteRegistry, 'locateSite'>;
+  /** Lino's licences: an approved licence change is applied through them, in the approving unit of work. */
+  readonly licences: Pick<LicenceStatus, 'applyApprovedStateChange' | 'reinstate'>;
+  /** Ticketing's unpaid-ticket block: an approved "unpaid block hours" request sets its hours (ADR-30). */
+  readonly unpaidBlock: Pick<UnpaidBlock, 'setHours'>;
   readonly clock: Clock;
 }
 
@@ -137,4 +154,25 @@ export function priceChangeOf(version: PriceVersion): RequestedChange {
   return { kind: 'price change', change: { siteId, firstHourFee, eachLaterHourFee, dailyCap } };
 }
 
+/** The licence request a licence move stands for: suspended, revoked, or valid again (a reinstatement). */
+export function licenceChangeOf(licenceId: LicenceId, to: LicenceState): RequestedChange {
+  if (to === 'suspended') {
+    return { kind: 'licence suspension', change: { licenceId } };
+  }
+  if (to === 'revoked') {
+    return { kind: 'licence revocation', change: { licenceId } };
+  }
+  return { kind: 'licence reinstatement', change: { licenceId } };
+}
+
+/**
+ * Lino's ApprovalVerifier, answered by this module: was the request approved for exactly this licence move? It reads
+ * through the tables it is given, so inside the approving unit of work it sees the approval being made.
+ */
+export const LICENCE_APPROVAL_VERIFIER: ApprovalVerifier = {
+  isApproved: (tables, approvalRequestId, { licenceId, to }) => new ApprovalReadsService(tables).isApproved(approvalRequestId, licenceChangeOf(licenceId, to)),
+};
+
 export { APPROVAL_REQUESTS_TABLE, REQUEST_AWAITING_CHAIR_TOPIC } from './approval-desk';
+/** The committee and `site-1` the sample bodies name (F5); waivers seeds the same people and place. */
+export { seedCommitteeAndSite } from './sample-rows';

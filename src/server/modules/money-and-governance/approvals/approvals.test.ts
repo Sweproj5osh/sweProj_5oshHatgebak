@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { FixedClock } from '../../../shared/clock';
 import type { DomainEvent, EventPublisher } from '../../../shared/events/event';
 import type { DistrictId, PersonId, Role, SiteId } from '../../../shared/identifiers';
-import type { Result } from '../../../shared/result';
+import { fail, succeed, type Result } from '../../../shared/result';
+import type { LicenceRefusal } from '../../identity-and-registry/licensing-assignment-attendance/index';
 import { freshTestDatabase } from '../../../test-support/postgres-test-database';
 import type { Scope } from '../../identity-and-registry/accounts-and-access-control/index';
-import { createApprovals, REQUEST_AWAITING_CHAIR_TOPIC, type ApprovalRefusal, type ApprovalRequest, type RequestedChange } from './index';
+import { createApprovals, REQUEST_AWAITING_CHAIR_TOPIC, type ApprovalRefusal, type ApprovalRequest, type ApprovalsDependencies, type RequestedChange } from './index';
 
 /**
  * The approvals desk (team work plan, Karim's slice): a member files with a reason for a place in their district, the
@@ -42,19 +43,39 @@ const authorization = {
 const PRICES: RequestedChange = { kind: 'price change', change: { siteId: 'site-1', firstHourFee: 10, eachLaterHourFee: 5, dailyCap: 50 } };
 const SUSPENSION: RequestedChange = { kind: 'licence suspension', change: { licenceId: 'licence-1' } };
 
+/** A stand-in for Lino's licences: it remembers every move it was asked to make and answers with `refusal` when one is set. */
+function recordingLicences() {
+  const moves: string[] = [];
+  let refusal: LicenceRefusal | undefined;
+  const licences: ApprovalsDependencies['licences'] = {
+    applyApprovedStateChange: async (_unitOfWork, licenceId, to, approvalRequestId) => {
+      moves.push(`${licenceId} → ${to} (${approvalRequestId})`);
+      return refusal === undefined ? succeed(undefined) : fail(refusal);
+    },
+    reinstate: async (_unitOfWork, licenceId, approvalRequestId, issuedBy) => {
+      moves.push(`${licenceId} reinstated by ${issuedBy} (${approvalRequestId})`);
+      return refusal === undefined ? succeed('licence-new') : fail(refusal);
+    },
+  };
+  return { licences, moves, refuseWith: (answer: LicenceRefusal) => (refusal = answer) };
+}
+
 function setUp() {
   const database = freshTestDatabase();
   const published: DomainEvent[] = [];
   const events: EventPublisher = { publish: (event) => published.push(event) };
+  const licences = recordingLicences();
   const approvals = createApprovals({
     authorization,
     siteOfLicence: async (licenceId) => (licenceId === 'licence-1' ? 'site-1' : undefined),
     places: { locateSite: async () => undefined },
+    licences: licences.licences,
+    unpaidBlock: { setHours: async () => undefined },
     clock: new FixedClock(NOW),
   });
   const desk = approvals.deskBoundTo(database, events);
   const reads = approvals.readsOver(database);
-  return { desk, reads, published };
+  return { desk, reads, published, licences };
 }
 
 function valueOf(result: Result<ApprovalRequest, ApprovalRefusal>): ApprovalRequest {
@@ -124,10 +145,29 @@ describe('approvals: filing, approving and rejecting', () => {
     expect(refusalOf(await desk.actDirectly('request-direct-0002', 'member-1', PRICES, 'Committee decision'))).toBe('only the Chair approves');
   });
 
-  it('refuses approving a licence change until licences are connected (step 4)', async () => {
-    const { desk } = setUp();
+  it('approving a licence request asks the licences to make exactly that move, in the approving unit of work', async () => {
+    const { desk, licences } = setUp();
+    const suspension = valueOf(await desk.fileRequest('request-file-0021', 'member-1', SUSPENSION, 'Absent three days'));
+    const revocation = valueOf(await desk.fileRequest('request-file-0022', 'member-1', { kind: 'licence revocation', change: { licenceId: 'licence-1' } }, 'Absent a month'));
+    const reinstatement = valueOf(await desk.fileRequest('request-file-0023', 'member-1', { kind: 'licence reinstatement', change: { licenceId: 'licence-1' } }, 'Back after training'));
 
-    expect(refusalOf(await desk.actDirectly('request-direct-0005', 'chair-1', SUSPENSION, 'Absent three days'))).toBe('licence changes are not connected yet');
+    valueOf(await desk.approve('request-approve-0008', suspension.approvalRequestId, 'chair-1'));
+    valueOf(await desk.approve('request-approve-0009', revocation.approvalRequestId, 'chair-1'));
+    valueOf(await desk.approve('request-approve-0010', reinstatement.approvalRequestId, 'chair-1'));
+
+    expect(licences.moves).toEqual([
+      `licence-1 → suspended (${suspension.approvalRequestId})`,
+      `licence-1 → revoked (${revocation.approvalRequestId})`,
+      `licence-1 reinstated by chair-1 (${reinstatement.approvalRequestId})`,
+    ]);
+  });
+
+  it('refuses the approval when the licences refuse the move', async () => {
+    const { desk, licences } = setUp();
+    licences.refuseWith('not a permitted change');
+    expect(refusalOf(await desk.actDirectly('request-direct-0005', 'chair-1', SUSPENSION, 'Absent three days'))).toBe('not a permitted licence change');
+    licences.refuseWith('unknown licence');
+    expect(refusalOf(await desk.actDirectly('request-direct-0006', 'chair-1', SUSPENSION, 'Absent three days'))).toBe('unknown licence');
   });
 });
 

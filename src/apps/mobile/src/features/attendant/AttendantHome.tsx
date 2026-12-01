@@ -225,7 +225,10 @@ function AttendantScreens({ client, language }: { client: StaffClient; language:
             const ticket = await client.openAssistedTicket({ siteId, carRef: walkIn.carRef, driverRef: walkIn.driverRef, entryCode: entryCode.trim(), photoId: '' });
             setAssistedTicketId(ticket.ticketId);
             setEntryCode('');
-            setAssistedNotice(label('Ticket opened', 'تم فتح التذكرة') + ' ' + ticket.ticketId);
+            const owed = ticket.owedByCar > 0
+              ? ' · ' + label(`This car owes ${ticket.owedByCar} EGP from earlier parking: collect it now.`, `هذه السيارة عليها ${ticket.owedByCar} جنيه من ركن سابق: حصّلها الآن.`)
+              : '';
+            setAssistedNotice(label('Ticket opened', 'تم فتح التذكرة') + ' ' + ticket.ticketId + owed);
           }, siteId === undefined || walkIn === undefined || !entryCode.trim())}
           {fields(label('Ticket to close', 'التذكرة المطلوب إغلاقها'), assistedTicketId, setAssistedTicketId)}
           {scanner('exit', setExitCode)}

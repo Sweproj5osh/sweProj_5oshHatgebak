@@ -41,6 +41,8 @@ export interface TicketStore {
   listOpenAt(tables: TableAccess, siteId: SiteId): Promise<readonly Ticket[]>;
   /** Every open ticket at every site, for the stale-ticket sweep (task Z12). */
   listOpen(tables: TableAccess): Promise<readonly Ticket[]>;
+  /** Every closed ticket still unpaid, for the unpaid-ticket block (ADR-30). */
+  listClosedUnpaid(tables: TableAccess): Promise<readonly Ticket[]>;
   /**
    * Retention (task Z13): the tickets closed before `before` whose driver reference is still a person's are given
    * RETIRED_DRIVER_REF instead, in one indivisible step; returns the ids changed. The ticket itself stays whole.
@@ -63,6 +65,8 @@ export interface PaymentStatusRequest {
   readonly requestKey: string;
   readonly ticketId: TicketId;
   readonly to: PaymentStatus;
+  /** Kept on the ticket when it becomes unpaid again (an upheld dispute, ADR-30). */
+  readonly unpaidSince?: string;
 }
 
 export interface CloseRequest {

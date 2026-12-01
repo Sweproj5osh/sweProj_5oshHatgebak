@@ -83,8 +83,9 @@ export class TableLicencesStore implements LicencesStore {
     return tables.read<LicenceRow>(LICENCES_TABLE, licenceId);
   }
 
+  /** The attendant's latest licence: after a reinstatement (task C19) the new one, while the revoked one stays on record. */
   async ofAttendant(tables: TableAccess, attendantId: PersonId): Promise<LicenceRow | undefined> {
-    return (await tables.list<LicenceRow>(LICENCES_TABLE)).find((licence) => licence.attendantId === attendantId);
+    return (await tables.list<LicenceRow>(LICENCES_TABLE)).filter((licence) => licence.attendantId === attendantId).at(-1);
   }
 
   all(tables: TableAccess): Promise<readonly LicenceRow[]> {

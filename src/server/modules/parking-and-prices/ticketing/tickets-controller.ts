@@ -14,6 +14,7 @@ export const STATUS_FOR_OPEN_REFUSAL: Readonly<Record<OpenRefusal, number>> = {
   'site full': 409,
   'attendant not clocked in at this site': 403,
   'car not registered to this driver': 403,
+  'unpaid parking to pay first': 409,
 };
 
 /**

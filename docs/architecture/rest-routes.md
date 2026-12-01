@@ -63,9 +63,9 @@ check, as an unknown path does.
 | sites.statusNow (read, open) | `GET /sites/:siteId/status` | `GET /sites/status` | `…/sites-controller.ts` | — |
 | sites.nearby (read, open) | `GET /sites` | `GET /sites/nearby` | `…/sites-controller.ts` | DRIVER_MAP_NEARBY_PATH |
 | sites.capacityHistory (read, staff-scoped) | `GET /sites/:siteId/capacity-changes` | `GET /sites/capacity-history` | `…/sites-controller.ts` | — |
-| ticketing.openTicket (write; optional `latitude`, `longitude` of the scan, measured against the site and dropped from the audit entry, task B15) | `POST /tickets` | `POST /tickets/open` | `parking-and-prices/ticketing/tickets-controller.ts` | DRIVER_OPEN_TICKET_PATH |
+| ticketing.openTicket (write; optional `latitude`, `longitude` of the scan, measured against the site and dropped from the audit entry, task B15; 409 "unpaid parking to pay first" for a driver or car past the unpaid-ticket block time, ADR-30) | `POST /tickets` | `POST /tickets/open` | `parking-and-prices/ticketing/tickets-controller.ts` | DRIVER_OPEN_TICKET_PATH |
 | ticketing.closeTicket (write) | `POST /tickets/:ticketId/closure` | `POST /tickets/close` | `…/tickets-controller.ts` | DRIVER_CLOSE_TICKET_PATH |
-| ticketing.openAssistedTicket (write) | `POST /assisted-tickets` | `POST /tickets/open-assisted` | `parking-and-prices/ticketing/assisted-tickets-controller.ts` | — |
+| ticketing.openAssistedTicket (write; the answer adds `owedByCar`, what the car owes past the unpaid-ticket block time, ADR-30) | `POST /assisted-tickets` | `POST /tickets/open-assisted` | `parking-and-prices/ticketing/assisted-tickets-controller.ts` | — |
 | ticketing.closeAssistedTicket (write) | `POST /assisted-tickets/:ticketId/closure` | `POST /tickets/close-assisted` | `…/assisted-tickets-controller.ts` | — |
 | ticketing.ticketHistory (read, own) | `GET /tickets` | unchanged | `…/tickets-controller.ts` | — |
 | ticketing.ticketStatus (read, own) | `GET /tickets/:ticketId` | `GET /tickets/status` | `…/tickets-controller.ts` | — |
@@ -87,10 +87,18 @@ check, as an unknown path does.
 | cashCustody.siteDeposits (read, staff-scoped; query `siteId` required) | `GET /deposits` | new | `…/deposits-controller.ts` | — |
 | cashCustody.confirmDeposit (write; the inspector of the site's zone, ADR-12) | `POST /deposits/:depositId/confirmation` | `POST /example/deposit-confirmations` (the foundation's example) | `…/deposits-controller.ts` | — |
 | cashCustody.rejectDeposit (write; the same inspector, reason mandatory) | `POST /deposits/:depositId/rejection` | new | `…/deposits-controller.ts` | — |
-| approvals.fileRequest (write; a member for a site in their district, reason mandatory; body `kind` with `siteId` and the three prices, or `licenceId`; the Chair's request is approved at once) | `POST /approval-requests` | new | `money-and-governance/approvals/approvals-controller.ts` | — |
+| approvals.fileRequest (write; a member for a site in their district, reason mandatory; body `kind` (price change, licence suspension, licence revocation, licence reinstatement or unpaid block hours) with `siteId` and the three prices, or `licenceId` (for a reinstatement, the revoked licence), or `hours` (the Chair only, system-wide, ADR-30); the Chair's request is approved at once) | `POST /approval-requests` | new | `money-and-governance/approvals/approvals-controller.ts` | — |
 | approvals.requests (read, own; query `state` required: pending, approved or rejected; the Chair sees all, a member their own) | `GET /approval-requests` | new | `…/approvals-controller.ts` | — |
 | approvals.approve (write; the Chair, never on their own request) | `POST /approval-requests/:approvalRequestId/approval` | new | `…/approvals-controller.ts` | — |
 | approvals.reject (write; the Chair, reason mandatory) | `POST /approval-requests/:approvalRequestId/rejection` | new | `…/approvals-controller.ts` | — |
+| waivers.waiveTicket (write; a member of the ticket's district or the Chair, reason mandatory; unpaid or disputed → waived) | `POST /tickets/:ticketId/waiver` | new | `money-and-governance/waivers/waivers-controller.ts` | — |
+| waivers.reviews (read, own; the Chair; query `month=YYYY-MM`, default the current Cairo month; members with more than 7 waivers, ADR-30) | `GET /committee/waiver-reviews` | new | `…/waivers/waiver-reviews.ts` | — |
+| disputes.dispute (write; the ticket's driver, a closed unpaid ticket, once, reason mandatory; → disputed) | `POST /tickets/:ticketId/dispute` | new | `money-and-governance/disputes/disputes-controller.ts` | — |
+| disputes.decide (write; a member of the ticket's district or the Chair; body `decision` waive or uphold, reason mandatory; → waived, or unpaid again) | `POST /tickets/:ticketId/dispute-decision` | new | `…/disputes-controller.ts` | — |
+| disputes.ofTicket (read, own; the ticket's driver, or a member or the Chair with scope over the site) | `GET /tickets/:ticketId/dispute` | new | `…/disputes-controller.ts` | — |
+| disputes.list (read, own; member or Chair; query `state` open, waived or upheld, default open; a member's own district only) | `GET /committee/disputes` | new | `…/disputes-controller.ts` | — |
+| committeeLists.sites (read, own; member or Chair; zones with their sites, a member's own district only) | `GET /committee/sites` | new | `money-and-governance/committee-lists/committee-lists-controller.ts` | — |
+| committeeLists.attendants (read, own, logged; member or Chair; licensed attendants with name, site and licence state, a member's own district only) | `GET /committee/attendants` | new | `…/committee-lists-controller.ts` | — |
 
 | prices.history (read, open; every version of a site, earliest first, and the one in force now) | `GET /sites/:siteId/prices` | new | `money-and-governance/price-history/index.ts` | — |
 | prices.current (read, open; 404 "no price known" without one) | `GET /sites/:siteId/prices/current` | new | `…/price-history/index.ts` | — |

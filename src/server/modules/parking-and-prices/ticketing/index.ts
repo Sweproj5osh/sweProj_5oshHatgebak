@@ -20,12 +20,14 @@ import { createTicketCountsService } from './ticket-counts';
 import { createTicketReadingService } from './ticket-reading';
 import { createTicketPaymentStatusService } from './ticket-payment-status';
 import { createTicketOpeningService } from './ticket-opening';
+import { createUnpaidBlock, type UnpaidBlock } from './unpaid-block';
 
 export { TableTicketStore } from './table-ticket-store';
 export { RETIRED_DRIVER_REF, type TicketStore } from './ticket-store';
 export { TICKET_CLOSED_TOPIC, ticketClosedEvent } from './tickets-controller';
 export { CAIRO_TIME_ZONE, cairoCalendarMonth, type CalendarMonth } from './cairo-calendar';
 export { PLATE_UNAVAILABLE, TicketReadRefusal } from './ticket-reading';
+export { createUnpaidBlock, DEFAULT_UNPAID_BLOCK_HOURS, TICKETING_SETTINGS_TABLE, type UnpaidBlock, type UnpaidDebt } from './unpaid-block';
 
 /** The reference of one car in the personal-data store. A ticket holds this, never the plate. */
 export type CarReference = string;
@@ -46,6 +48,8 @@ export interface Ticket {
   /** What the fee calculator could not check when the ticket closed (a failed resident or free-period lookup); absent when every check answered. */
   readonly feeWarnings?: readonly string[];
   readonly assisted: boolean;
+  /** When an upheld dispute made the ticket unpaid again (server clock); the unpaid-ticket block counts from here (ADR-30). */
+  readonly unpaidSince?: string;
 }
 
 export type OpenRefusal =
@@ -55,7 +59,8 @@ export type OpenRefusal =
   | 'forged code'
   | 'wrong site'
   | 'attendant not clocked in at this site'
-  | 'car not registered to this driver';
+  | 'car not registered to this driver'
+  | 'unpaid parking to pay first';
 export type CloseRefusal =
   | 'no open ticket'
   | 'forged code'
@@ -120,7 +125,8 @@ export interface TicketDesk {
   openTicket(unitOfWork: Transaction, command: OpenTicketCommand): Promise<Result<Ticket, OpenRefusal>>;
   openAssistedTicket(unitOfWork: Transaction, command: OpenTicketCommand, attendant: ClockedInAttendant): Promise<Result<Ticket, OpenRefusal>>;
   closeTicket(unitOfWork: Transaction, requestId: RequestId, ticketId: TicketId, exitCode: string): Promise<Result<Ticket, CloseRefusal>>;
-  changePaymentStatus(unitOfWork: Transaction, requestId: RequestId, ticketId: TicketId, to: PaymentStatus): Promise<Result<Ticket, string>>;
+  /** `unpaidSince`, the server's now, is given only when an upheld dispute makes the ticket unpaid again (ADR-30). */
+  changePaymentStatus(unitOfWork: Transaction, requestId: RequestId, ticketId: TicketId, to: PaymentStatus, unpaidSince?: string): Promise<Result<Ticket, string>>;
   /**
    * Closes every ticket at the site open for `maximumHours` or longer (a driver who never scanned out), at the server's
    * now and at the price in force when it opened, capped as any stay is. The caller (the scheduler) owns the number of
@@ -195,6 +201,8 @@ export interface TicketOpeningDependencies {
   readonly clock: Clock;
   /** Where a far-away scan is flagged (task B15); absent, no flag is ever raised. */
   readonly farAwayScans?: FarAwayScanFlags;
+  /** The unpaid-ticket block (ADR-30); absent, nobody is blocked. */
+  readonly unpaidBlock?: UnpaidBlock;
   /** Only tests replace this. */
   readonly newTicketId?: () => TicketId;
 }
@@ -305,14 +313,17 @@ export interface TicketingDependencies {
 /** The requests this module answers; the composition root calls this once and registers the result (P4). */
 export function operations(dependencies: TicketingDependencies): readonly Operation[] {
   const { sites, clock, prices, fees, plates, carOwnership, tickets: store, farAwayScans } = dependencies;
-  const opening = createTicketOpeningService(farAwayScans === undefined ? { sites, carOwnership, store, clock } : { sites, carOwnership, store, clock, farAwayScans });
+  const unpaidBlock = createUnpaidBlock({ store, clock });
+  const opening = createTicketOpeningService(
+    farAwayScans === undefined ? { sites, carOwnership, store, clock, unpaidBlock } : { sites, carOwnership, store, clock, farAwayScans, unpaidBlock },
+  );
   const closing = createTicketClosingService({ sites, store, clock, prices, fees });
   const reading = createTicketReadingService({ store, plates, fees });
   const counts = createTicketCountsService({ sites, store });
   return [
     createOpenTicketOperation(opening),
     createCloseTicketOperation(closing, store, openSampleTicket({ clock, prices }, false)),
-    ...createAssistedTicketOperations(opening, closing, openSampleTicket({ clock, prices }, true)),
+    ...createAssistedTicketOperations(opening, closing, openSampleTicket({ clock, prices }, true), unpaidBlock),
     ...createReadOperations(reading, counts),
   ];
 }

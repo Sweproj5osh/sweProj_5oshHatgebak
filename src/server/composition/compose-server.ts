@@ -15,8 +15,11 @@ import {
 } from '../modules/identity-and-registry/accounts-and-access-control/index';
 import { createHashChainedAuditTrail, operations as auditLogOperations, type AuditTrail } from '../modules/foundation/audit-log/index';
 import { operations as exportsOperations } from '../modules/foundation/exports/index';
-import { createApprovals, operations as approvalsOperations, priceChangeOf, type Approvals, type ApprovalsDependencies } from '../modules/money-and-governance/approvals/index';
+import { createApprovals, LICENCE_APPROVAL_VERIFIER, operations as approvalsOperations, priceChangeOf, type Approvals, type ApprovalsDependencies } from '../modules/money-and-governance/approvals/index';
 import { createCashCustody, operations as cashCustodyOperations, type CashCustody } from '../modules/money-and-governance/cash-custody/index';
+import { operations as waiversOperations } from '../modules/money-and-governance/waivers/index';
+import { operations as committeeListsOperations } from '../modules/money-and-governance/committee-lists/index';
+import { operations as disputesOperations } from '../modules/money-and-governance/disputes/index';
 import {
   createFakePaymentGateway,
   createPayments,
@@ -36,7 +39,6 @@ import {
   createLicensingAssignmentAttendance,
   createLicensingStores,
   operations as licensingOperations,
-  type ApprovalVerifier,
   type LicensingAssignmentAttendance,
 } from '../modules/identity-and-registry/licensing-assignment-attendance/index';
 import {
@@ -50,6 +52,7 @@ import {
 } from '../modules/identity-and-registry/sites-and-areas/index';
 import {
   createTicketClosing,
+  createUnpaidBlock,
   operations as ticketingOperations,
   type CarOwnership,
   type FarAwayScanFlags,
@@ -136,6 +139,8 @@ export function composeRegistry(dependencies: ModuleDependencies, additionalOper
     ...auditLogOperations(dependencies),
     ...exportsOperations(dependencies),
     ...cashCustodyOperations(dependencies),
+    ...committeeListsOperations(dependencies),
+    ...disputesOperations(dependencies),
     ...licensingOperations(dependencies),
     ...messagesOperations(dependencies),
     ...moneyCheckOperations(dependencies),
@@ -144,6 +149,7 @@ export function composeRegistry(dependencies: ModuleDependencies, additionalOper
     ...signalsOperations({ siteRegistry: dependencies.siteRegistry }),
     ...sitesOperations(dependencies),
     ...ticketingOperations(dependencies),
+    ...waiversOperations(dependencies),
     ...foundationOperations,
     ...additionalOperations,
   ]);
@@ -404,6 +410,8 @@ function moduleDependenciesFor(
     authorization: area2.accounts.authorization,
     siteOfLicence: siteOfLicenceFrom(area2.licensing),
     places: area2.siteRegistry,
+    licences: area2.licensing.licences,
+    unpaidBlock: createUnpaidBlock({ store: tickets, clock: foundation.clock }),
     clock: foundation.clock,
   });
   return {
@@ -488,7 +496,7 @@ function composeArea2({ database, clock, tokens, carPresence, signInCodeSecret, 
     authorization: accounts.authorization,
     accessFacts: accounts.accessFacts,
     registry: siteRegistry,
-    approvals: APPROVALS_NOT_COMPOSED_YET,
+    approvals: LICENCE_APPROVAL_VERIFIER,
     clock,
   });
   return { accounts, siteRegistry, licensing, signInCodes, signInCodeSecret, siteCodeSecret };
@@ -559,7 +567,7 @@ class LateBoundMapSources implements FreeSpaceSource, PriceSource {
     return this.bound().freeSpaces(siteId);
   }
 
-  firstHourFee(siteId: string, moment: Date): Promise<number> {
+  firstHourFee(siteId: string, moment: Date): Promise<number | undefined> {
     return this.bound().firstHourFee(siteId, moment);
   }
 
@@ -577,11 +585,9 @@ function mapSourcesFrom({ sites, tickets, prices }: ModuleDependencies, database
   return {
     freeSpaces: (siteId) => counts.freeSpaces(database, siteId),
     async firstHourFee(siteId, moment) {
+      // A site the committee has not priced yet shows no fee; that is an answer, not a failure (PriceSource).
       const lookup = await prices.versionValidAt(siteId, moment);
-      if (!lookup.found) {
-        throw new Error(lookup.reason);
-      }
-      return lookup.version.firstHourFee;
+      return lookup.found ? lookup.version.firstHourFee : undefined;
     },
   };
 }
@@ -596,8 +602,3 @@ function siteOfLicenceFrom(licensing: LicensingAssignmentAttendance): ApprovalsD
     return licence === undefined ? undefined : licensing.assignments.siteOf(licence.attendantId);
   };
 }
-
-/** Transitional: until Amina's ApprovalDesk is composed, no licence change is approved, so none is applied (P24). */
-const APPROVALS_NOT_COMPOSED_YET: ApprovalVerifier = {
-  isApproved: async () => false,
-};

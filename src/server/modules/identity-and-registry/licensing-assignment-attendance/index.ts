@@ -7,7 +7,7 @@ import type { Clock } from '../../../shared/clock';
 import type { EventPublisher } from '../../../shared/events/event';
 import type { ApprovalRequestId, DistrictId, LicenceId, PersonId, SiteId, ZoneId } from '../../../shared/identifiers';
 import type { Result } from '../../../shared/result';
-import type { TableAccess, Transaction } from '../../../shared/unit-of-work';
+import type { TableAccess } from '../../../shared/unit-of-work';
 import type { AccessFacts, Authorization, LicenceLiveState } from '../accounts-and-access-control/index';
 import type { GeoPoint, SiteRegistry } from '../sites-and-areas/index';
 import { TableAssignmentsStore, TableAttendanceStore, TableLicencesStore, TableOffSiteStore } from './adapters/table-stores';
@@ -40,7 +40,7 @@ export interface LicenceStateChange {
  * the event all go into it, so they commit or roll back with the approval itself (Rule E).
  */
 export interface ApprovalUnitOfWork {
-  readonly transaction: Transaction;
+  readonly transaction: TableAccess;
   readonly events: EventPublisher;
 }
 
@@ -61,7 +61,8 @@ export interface LicenceStateChangedEvent {
  * Attendant licences (task A11). The committee issues one licence per attendant: the Chair anywhere, a Member only
  * for an attendant assigned inside the own district; an attendant with no assignment is the Chair's alone (P24).
  * Suspension and revocation happen only through applyApprovedStateChange, which Approvals calls inside the transaction
- * that approves the request; "revoked" is final, and return to work is a new licence through a reinstate request (P24).
+ * that approves the request; "revoked" is final, and return to work is a new licence through a reinstate request (P24),
+ * which Approvals applies through `reinstate`, in the same way.
  */
 export interface LicenceStatus {
   /** undefined when the attendant has never been licensed. */
@@ -69,6 +70,12 @@ export interface LicenceStatus {
   licenceOf(attendantId: PersonId): Promise<LicenceId | undefined>;
   issueLicence(actor: PersonId, attendantId: PersonId): Promise<Result<LicenceId, LicenceRefusal>>;
   applyApprovedStateChange(unitOfWork: ApprovalUnitOfWork, licenceId: LicenceId, to: LicenceState, approvalRequestId: ApprovalRequestId): Promise<Result<void, LicenceRefusal>>;
+  /**
+   * An approved reinstate request (task C19, P24): the attendant of this revoked licence gets a NEW valid licence, and
+   * the revoked one stays revoked. Refused unless the licence is revoked and is still the attendant's latest one.
+   * `issuedBy` is the Chair who approved the request.
+   */
+  reinstate(unitOfWork: ApprovalUnitOfWork, revokedLicenceId: LicenceId, approvalRequestId: ApprovalRequestId, issuedBy: PersonId): Promise<Result<LicenceId, LicenceRefusal>>;
   /** Oldest first; empty for a licence nobody issued (no history is a valid answer). */
   history(licenceId: LicenceId): Promise<readonly LicenceStateChange[]>;
   /** Every licence with its current state, oldest issue first, for the licence-expiry flag job (ADR-27). */
@@ -85,10 +92,12 @@ export interface IssuedLicence {
 
 /**
  * Port: confirms that an approval request exists, was approved by the Chair, and orders exactly this licence move. The
- * composition root fills it from Approvals (Teammate C), which this module may not import because Approvals imports it.
+ * composition root fills it from Approvals, which this module may not import because Approvals imports it. It reads
+ * through the approving unit of work's tables, so it sees the approval that unit of work has not committed yet.
+ * `to: 'valid'` on a revoked licence is the reinstate request for its attendant.
  */
 export interface ApprovalVerifier {
-  isApproved(approvalRequestId: ApprovalRequestId, change: { readonly licenceId: LicenceId; readonly to: LicenceState }): Promise<boolean>;
+  isApproved(tables: TableAccess, approvalRequestId: ApprovalRequestId, change: { readonly licenceId: LicenceId; readonly to: LicenceState }): Promise<boolean>;
 }
 
 export type AssignmentRefusal =
