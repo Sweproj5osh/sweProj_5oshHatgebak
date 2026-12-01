@@ -83,6 +83,24 @@ their writes keep one request id per input until the server answers (`kept-write
 Signing in to a server running on a laptop needs the one-time code, which a local server does not show yet (an open
 team question); until then the screens are checked by the client tests and `npm run typecheck`.
 
+## Test the committee's complaints and reports
+
+The committee's **Complaints & reports** screen is Marcelino's slice of the team work plan (ADR-32). Its data layer is
+`src/apps/shared-client/committee/reports-client.ts`, tested in process against the composed application
+(`reports-client.test.ts`); the server side is tested in `src/server/modules/messages-and-complaints/staff-side.test.ts`.
+
+1. **Complaints**: **Waiting** lists the cases the reader handles, was given or filed, oldest first: staff complaints
+   and drivers' misconduct reports. A member gives a case to an inspector or a member of its place (**Assign**), passes
+   it to the Chair with a reason, or decides it (**Uphold** or **Dismiss**, with a reason). **Decided** lists the closed
+   ones. A member cannot decide a complaint filed by a member: it goes to the Chair.
+2. **Reports of a place**: type a site, a zone or a district. **Show road blocks** lists the reports; a confirmed one is
+   cleared here with a reason. **Show inspection reports** and **Show mismatch reports** list the inspectors' reports.
+   **Show refused scans** gives one Cairo day (today when blank): per site, the driver scans the server refused, by
+   refusal.
+3. **Sites drivers chose most**: a member types their district above; the Chair may leave it blank for every site.
+   The month is `YYYY-MM` (this month when blank). Visits are the tickets closed in that Cairo month.
+4. **An attendant's rating**: the mean of the drivers' stars over the attendant's shifts, or "No ratings yet".
+
 ### Preview the driver screens in Expo Go
 
 Start Expo normally, choose **Driver**, tap **Send code**, then leave the code blank and tap **Sign in**. For a fully offline preview, start Expo without a server address. The development build shows the driver screens with empty lists and no authenticated session. The preview cannot read or write server data.
@@ -90,9 +108,8 @@ Start Expo normally, choose **Driver**, tap **Send code**, then leave the code b
 ## Test the attendant and inspector workspaces
 
 The attendant, inspector and staff-report screens (`src/apps/mobile/src/features/attendant`, `inspector` and `staff`)
-talk to the server through the staff client in `src/apps/shared-client/staff`. Their server contracts are on main;
-the staff report routes are the contract expected from the messages-and-complaints slice and answer "unavailable"
-until it lands.
+talk to the server through the staff client in `src/apps/shared-client/staff`. Their server contracts are on main,
+the staff reports included (ADR-32).
 
 1. Start the HTTPS server with a seeded district, zone and site, an attendant assigned and licensed at the site, and an
    inspector posted to the site's zone (the licensing module's tests show the calls). Sign in as the attendant.
@@ -109,6 +126,14 @@ until it lands.
    tap, reject another with a reason. An inspector of another zone is refused by the server.
 7. Airplane mode after any tap: the screen says the connection was lost and nothing was saved on the phone; the retry
    carries the same request id, so the server changes once.
+8. **Reports** (attendant or inspector): **Complaint** about a person below you (an inspector about an attendant of
+   their zone; an attendant is answered "cannot complain upward", having nobody below). **Inspection report** for a
+   site of your zone. **Road block**: type the site and what blocks the road, **Report the road block**; **Show
+   road-block reports** for the site, or for a zone as an inspector; tap a report to use its reference. As another
+   inspector of the zone, **Confirm the block**: the site now refuses new tickets ("site closed") while parked cars still
+   leave; **The road is open again** clears it with a reason. The reporter cannot confirm their own report.
+   **Mismatch** (inspector): a car with no ticket (its plate) or a ticket with no car (its reference); the server answers
+   "the car has an open ticket here" or "not an open ticket at this site" when nothing is wrong.
 
 From the repository root, with `POSTGRES_URL` set, `npm test` runs the same flows in process
 (`src/apps/shared-client/staff/staff-client.test.ts`).

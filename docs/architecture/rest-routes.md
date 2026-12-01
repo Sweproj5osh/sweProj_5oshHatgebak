@@ -42,6 +42,21 @@ check, as an unknown path does.
 | complaints.reportMisconduct (write; driver; body `ticketId`, `text`, optional `photoId`; another driver's ticket is "unknown ticket" 404) | `POST /misconduct-reports` | new | `messages-and-complaints/operations.ts` | DRIVER_MISCONDUCT_REPORTS_PATH |
 | scores.rateTicket (write; driver; body `stars` 1 to 5; one rating per paid ticket: 409 "already rated" or "ticket not paid") | `PUT /tickets/:ticketId/rating` | new | `messages-and-complaints/operations.ts` | DRIVER_RATING_PATH |
 | notifications.mine (read, own; any role; one's own messages newest first) | `GET /notifications` | new | `messages-and-complaints/operations.ts` | DRIVER_NOTIFICATIONS_PATH |
+| complaints.file (write; inspector, member, Chair, attendant; body `aboutPersonId`, `text`, optional `photoId`; about staff strictly below the filer, inside the filer's scope; 400 "text required" or "only about staff", 404 "unknown person" or "unknown photo", 403 "cannot complain upward" or "not allowed here"; text kept out of the audit entry) | `POST /complaints` | new (ADR-32) | `messages-and-complaints/staff-operations.ts` | STAFF_COMPLAINTS_PATH |
+| complaints.inbox (read, own; inspector, member, Chair; query `view` open (default) or decided; the reader's own, assigned and in-scope cases, staff complaints and drivers' reports, oldest first) | `GET /complaints` | new (ADR-32) | `…/staff-operations.ts` | COMMITTEE_COMPLAINTS_PATH |
+| complaints.assign (write; member, Chair; body `assigneeId`: an inspector or member with scope over the case, neither filer nor subject; 409 "cannot assign this person") | `POST /complaints/:complaintId/assignment` | new (ADR-32) | `…/staff-operations.ts` | COMMITTEE_COMPLAINT_ASSIGNMENT_PATH |
+| complaints.escalate (write; member of the case's district; body `reason`; the case goes to the Chair) | `POST /complaints/:complaintId/escalation` | new (ADR-32) | `…/staff-operations.ts` | COMMITTEE_COMPLAINT_ESCALATION_PATH |
+| complaints.decide (write; the handling level: member of the district, or the Chair; body `decision` upheld or dismissed, `reason`; once: 409 "already decided"; nobody decides a case about themselves) | `POST /complaints/:complaintId/decision` | new (ADR-32) | `…/staff-operations.ts` | COMMITTEE_COMPLAINT_DECISION_PATH |
+| inspections.fileReport (write; inspector, member, Chair; body `siteId`, `text`, optional `photoId`; inside the filer's scope) | `POST /inspection-reports` | new (ADR-32) | `…/staff-operations.ts` | STAFF_INSPECTION_REPORTS_PATH |
+| inspections.reports (read, staff-scoped; query `siteId`, `zoneId` or `districtId`; newest first) | `GET /inspection-reports` | new (ADR-32) | `…/staff-operations.ts` | COMMITTEE_INSPECTION_REPORTS_PATH |
+| roadBlocks.report (write; attendant at the own site, inspector in the zone; body `siteId`, `text`, optional `photoId`; 409 "site already blocked") | `POST /road-block-reports` | new (ADR-32) | `…/staff-operations.ts` | STAFF_ROAD_BLOCK_REPORTS_PATH |
+| roadBlocks.reports (read, staff-scoped; query `siteId`, `zoneId` or `districtId`, optional `state` reported, confirmed, rejected or cleared) | `GET /road-block-reports` | new (ADR-32) | `…/staff-operations.ts` | STAFF_ROAD_BLOCK_REPORTS_PATH |
+| roadBlocks.confirm (write; inspector, member, Chair with scope over the site, never the reporter; the site takes no new ticket until cleared; 409 "already decided", "cannot decide your own report" or "site already blocked") | `POST /road-block-reports/:reportId/confirmation` | new (ADR-32) | `…/staff-operations.ts` | STAFF_ROAD_BLOCK_CONFIRMATION_PATH |
+| roadBlocks.reject (write; as confirm; body `reason`) | `POST /road-block-reports/:reportId/rejection` | new (ADR-32) | `…/staff-operations.ts` | STAFF_ROAD_BLOCK_REJECTION_PATH |
+| roadBlocks.clear (write; inspector, member, Chair with scope over the site; body `reason`; 409 "not a confirmed block") | `POST /road-block-reports/:reportId/clearance` | new (ADR-32) | `…/staff-operations.ts` | STAFF_ROAD_BLOCK_CLEARANCE_PATH |
+| mismatches.report (write; inspector, member, Chair; body `siteId`, `kind` "car without ticket" (with `plate`) or "ticket without car" (with `ticketId`), optional `text`, `photoId`; the plate is replaced by `carRef` in the audit entry; 409 "the car has an open ticket here" or "not an open ticket at this site") | `POST /mismatch-reports` | new (ADR-32) | `…/staff-operations.ts` | STAFF_MISMATCH_REPORTS_PATH |
+| mismatches.reports (read, staff-scoped; query `siteId`, `zoneId` or `districtId`; newest first) | `GET /mismatch-reports` | new (ADR-32) | `…/staff-operations.ts` | COMMITTEE_MISMATCH_REPORTS_PATH |
+| scores.attendantRating (read, own; the attendant themself, or staff with scope over the attendant's site; the mean stars over the attendant's shifts, `average` null without ratings; 404 "unknown attendant") | `GET /attendants/:attendantId/rating` | new (ADR-32) | `…/staff-operations.ts` | COMMITTEE_ATTENDANT_RATING_PATH |
 | attendance.clockIn (write) | `POST /attendances` | `POST /attendance/clock-in` | `identity-and-registry/licensing-assignment-attendance/attendance-controller.ts` | ATTENDANT_CLOCK_IN_PATH |
 | attendance.clockOut (write) | `PATCH /attendances/current` | `POST /attendance/clock-out` | `…/attendance-controller.ts` | — |
 | attendance.recordLocation (telemetry) | `POST /location-readings` | `POST /attendance/location-readings` | `…/attendance-controller.ts` | — |
@@ -50,6 +65,8 @@ check, as an unknown path does.
 | signals.occupancy (read, staff-scoped) | `GET /sites/:siteId/occupancy` | new | `foundation/signals/occupancy.ts` | — |
 | signals.licenceExpiryFlags (read, staff-scoped) | `GET /licence-expiry-flags` | new | `foundation/signals/licence-expiry.ts` | — |
 | signals.farAwayScanFlags (read, staff-scoped) | `GET /far-away-scan-flags` | new | `foundation/signals/far-away-scans.ts` | — |
+| signals.refusedScans (read, staff-scoped; inspector, member, Chair; query `siteId`, `zoneId` or `districtId`, optional `day` YYYY-MM-DD (Cairo, today by default); the refused driver scans per site, most first, SR9) | `GET /refused-scans` | new (ADR-32) | `foundation/signals/refused-scans.ts` | COMMITTEE_REFUSED_SCANS_PATH |
+| signals.siteRanking (read, staff-scoped; member, Chair; query `districtId` or `zoneId` (none: every site, the Chair), optional `month` YYYY-MM; the sites by tickets closed in the Cairo month, SR11) | `GET /site-ranking` | new (ADR-32) | `foundation/signals/site-ranking.ts` | COMMITTEE_SITE_RANKING_PATH |
 | sites.createDistrict (write) | `POST /districts` | unchanged | `identity-and-registry/sites-and-areas/districts-controller.ts` | — |
 | sites.relabelDistrict (write) | `PATCH /districts/:districtId` | `POST /districts/label` | `…/districts-controller.ts` | — |
 | sites.createZone (write) | `POST /zones` | unchanged | `identity-and-registry/sites-and-areas/zones-controller.ts` | — |
@@ -104,8 +121,8 @@ check, as an unknown path does.
 | prices.current (read, open; 404 "no price known" without one) | `GET /sites/:siteId/prices/current` | new | `…/price-history/index.ts` | — |
 | ticketing.frequentSites (read, own; the driver's sites, most visited first, task B16) | `GET /frequent-sites` | new | `parking-and-prices/ticketing/tickets-controller.ts` | — |
 
-Registration order: cash custody's five operations follow the audit log's and precede licensing's; the four of
-messages-and-complaints follow licensing's and precede the money check's; payments' five follow those and precede the
+Registration order: cash custody's five operations follow the audit log's and precede licensing's; the nineteen of
+messages-and-complaints (the driver's four, then the staff side's fifteen) follow licensing's and precede the money check's; payments' five follow those and precede the
 price-history reads, which precede sites' (`composeRegistry`, alphabetical by module). The
 reconciliation of pending payments (`payments.settlePendingPayments`) is not a route: it is a scheduled job run as the system actor
 (`src/server/composition/pending-payments-job.ts`).

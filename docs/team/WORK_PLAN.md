@@ -119,6 +119,12 @@ Assistant, a separate service with its own database:
 The assistant lives in its own folder and database, so Marcelino can build it without the shell. Karim's chat screen
 and confirm tap only need its API contract: pending action in, confirm tap out.
 
+Status on 1 December 2026 (ADR-32, proposed): built and tested: notifications (all four alerts, never blocking),
+photos on every report, complaints and misconduct reports with their handling, inspections and road blocks, ratings with
+the average per attendant, mismatch reports, SR9 and SR11, with the staff and committee screens. Waiting for a team
+decision: the "upload later" photo path (a photo store, ADR-11) and the whole assistant (the language-model provider's
+record).
+
 ## Cross-slice dependencies
 - Zeyad's scheduler is used by Amina's polling and Marcelino's retries. The interface is already declared in the
   repository (`src/server/modules/foundation/scheduler.ts`), so code against it now.

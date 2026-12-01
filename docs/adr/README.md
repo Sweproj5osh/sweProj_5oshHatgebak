@@ -42,3 +42,4 @@ qualities are from ADR-01.
 | [ADR-28](ADR-28-scheduler-claims-each-due-time-once.md) | The scheduler claims each due time once in PostgreSQL and retries a failed one three times |
 | [ADR-29](ADR-29-driver-app-contracts-badge-report-rating-alerts.md) | The driver app's missing contracts: a signed badge code, and the driver-facing part of Messages & Complaints |
 | [ADR-30](ADR-30-unpaid-tickets-block-and-waiver-review.md) | Proposed: unpaid tickets block the car and the driver after 48 hours (the Chair sets the hours); more than 7 waivers a month by one member are reviewed; disputes |
+| [ADR-32](ADR-32-staff-reports-road-blocks-mismatches-refused-scans-site-rank.md) | Proposed: complaints go up the hierarchy; a confirmed road block closes the site to new tickets; mismatch reports; the refused-scan counter (SR9) and the chosen-site rank (SR11); the two remaining alerts. ADR-31 is the hosting proposal on its own branch |

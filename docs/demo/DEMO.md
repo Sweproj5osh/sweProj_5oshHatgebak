@@ -33,8 +33,8 @@ Ready-made plain-text output of each is in `demo/output/`.
 | **03 Integrity under stress** | 20 drivers want 5 spaces; a phone retries one scan 10 times at once; a request id is reused with other content; sign-in code guessing; 2,000 random stays vs the cap; someone edits the audit log underneath the app | Exactly 5 tickets; one ticket for 10 retries; brute force is shut out; the hash chain catches an edited entry and a cut tail |
 
 Suggested order for a short presentation: 01 (the main flow), 02 (money), 03 (why the design ranks integrity first),
-then close with the project's own safety net: `npm test` (719 tests pass, 1 database test skipped without a database)
-and `npm run fitness` (7 static architecture checks pass).
+then close with the project's own safety net: `npm test` (986 tests on 1 December 2026, every one against a real
+PostgreSQL named by `POSTGRES_URL`) and `npm run fitness` (6 static architecture checks pass).
 
 ## What is real and what is a stand-in
 
@@ -54,10 +54,9 @@ and `npm run fitness` (7 static architecture checks pass).
    simultaneous opens for 5 spaces through the entry point. In memory it issued 6 tickets in 30 of 30 runs; on
    PostgreSQL without a site lock, 11 to 14. With the PostgreSQL ticket store's site lock (ADR-23) it issues exactly 5 in
    30 of 30 runs, and the test "B6 the last-space rule across separate transactions" pins it.
-2. **Approvals are composed for prices, not yet for licences** (pull request #49; `APPROVALS_NOT_COMPOSED_YET` in
-   `src/server/composition/compose-server.ts` remains for licence changes): on the real server the Chair sets a price
-   through `POST /approval-requests` (demos 01 and 05 do), but licence changes are never applied, so the attendant flow
-   (clock-in, assisted tickets, cash) cannot be driven there and is not demoed.
+2. **Approvals are composed for prices and for licences** (pull requests #49 and #51): on the real server the Chair sets
+   a price through `POST /approval-requests` (demos 01 and 05 do), and an approved licence change is applied in the same
+   unit of work. The attendant flow (clock-in, assisted tickets, cash) is not demoed yet.
 3. **The map's free-space band and first-hour fee are wired now** (the composition root binds ticketing's counts and the
    price list to the registry's two ports, ADR-29): demo 05 shows `band: "free"` and the fee once the Chair has set a price.
 4. **A zero-fee ticket stays "unpaid"** (the resident in demo 02). Worth agreeing with the ticketing owner how a 0 EGP
