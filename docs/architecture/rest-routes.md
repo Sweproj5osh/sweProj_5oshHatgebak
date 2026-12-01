@@ -85,6 +85,14 @@ check, as an unknown path does.
 | approvals.requests (read, own; query `state` required: pending, approved or rejected; the Chair sees all, a member their own) | `GET /approval-requests` | new | `…/approvals-controller.ts` | — |
 | approvals.approve (write; the Chair, never on their own request) | `POST /approval-requests/:approvalRequestId/approval` | new | `…/approvals-controller.ts` | — |
 | approvals.reject (write; the Chair, reason mandatory) | `POST /approval-requests/:approvalRequestId/rejection` | new | `…/approvals-controller.ts` | — |
+| waivers.waiveTicket (write; a member of the ticket's district or the Chair, reason mandatory; unpaid or disputed → waived) | `POST /tickets/:ticketId/waiver` | new | `money-and-governance/waivers/waivers-controller.ts` | — |
+| waivers.reviews (read, own; the Chair; query `month=YYYY-MM`, default the current Cairo month; members with more than 7 waivers, ADR-29) | `GET /committee/waiver-reviews` | new | `…/waivers/waiver-reviews.ts` | — |
+| disputes.dispute (write; the ticket's driver, a closed unpaid ticket, once, reason mandatory; → disputed) | `POST /tickets/:ticketId/dispute` | new | `money-and-governance/disputes/disputes-controller.ts` | — |
+| disputes.decide (write; a member of the ticket's district or the Chair; body `decision` waive or uphold, reason mandatory; → waived, or unpaid again) | `POST /tickets/:ticketId/dispute-decision` | new | `…/disputes-controller.ts` | — |
+| disputes.ofTicket (read, own; the ticket's driver, or a member or the Chair with scope over the site) | `GET /tickets/:ticketId/dispute` | new | `…/disputes-controller.ts` | — |
+| disputes.list (read, own; member or Chair; query `state` open, waived or upheld, default open; a member's own district only) | `GET /committee/disputes` | new | `…/disputes-controller.ts` | — |
+| committeeLists.sites (read, own; member or Chair; zones with their sites, a member's own district only) | `GET /committee/sites` | new | `money-and-governance/committee-lists/committee-lists-controller.ts` | — |
+| committeeLists.attendants (read, own, logged; member or Chair; licensed attendants with name, site and licence state, a member's own district only) | `GET /committee/attendants` | new | `…/committee-lists-controller.ts` | — |
 
 | prices.history (read, open; every version of a site, earliest first, and the one in force now) | `GET /sites/:siteId/prices` | new | `money-and-governance/price-history/index.ts` | — |
 | prices.current (read, open; 404 "no price known" without one) | `GET /sites/:siteId/prices/current` | new | `…/price-history/index.ts` | — |

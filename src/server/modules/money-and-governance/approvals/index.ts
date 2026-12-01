@@ -164,3 +164,5 @@ export const LICENCE_APPROVAL_VERIFIER: ApprovalVerifier = {
 };
 
 export { APPROVAL_REQUESTS_TABLE, REQUEST_AWAITING_CHAIR_TOPIC } from './approval-desk';
+/** The committee and `site-1` the sample bodies name (F5); waivers seeds the same people and place. */
+export { seedCommitteeAndSite } from './sample-rows';

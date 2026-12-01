@@ -44,7 +44,8 @@ export interface FreeSpaceSource {
 
 /** Port: the committee's first-hour fee at a site at a moment. The composition root fills it from PriceList. */
 export interface PriceSource {
-  firstHourFee(siteId: SiteId, moment: Date): Promise<number>;
+  /** Undefined when the committee has not priced the site yet: the map shows no fee, and nothing failed. */
+  firstHourFee(siteId: SiteId, moment: Date): Promise<number | undefined>;
 }
 
 /** One value a site's capacity has had, from the moment set by the server clock, with who set it and why. */

@@ -40,3 +40,4 @@ qualities are from ADR-01.
 | [ADR-26](ADR-26-driver-device-access.md) | Foreground location and camera scanning for drivers |
 | [ADR-27](ADR-27-ownership-follows-the-work-plan.md) | Ownership follows the team work plan; small additive cross-area changes, named and reviewed |
 | [ADR-28](ADR-28-scheduler-claims-each-due-time-once.md) | The scheduler claims each due time once in PostgreSQL and retries a failed one three times |
+| [ADR-29](ADR-29-unpaid-tickets-block-and-waiver-review.md) | Proposed: unpaid tickets block the car and the driver after 48 hours (the Chair sets the hours); more than 7 waivers a month by one member are reviewed |

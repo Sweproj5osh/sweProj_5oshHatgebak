@@ -17,6 +17,9 @@ import { createHashChainedAuditTrail, operations as auditLogOperations, type Aud
 import { operations as exportsOperations } from '../modules/foundation/exports/index';
 import { createApprovals, LICENCE_APPROVAL_VERIFIER, operations as approvalsOperations, priceChangeOf, type Approvals, type ApprovalsDependencies } from '../modules/money-and-governance/approvals/index';
 import { createCashCustody, operations as cashCustodyOperations, type CashCustody } from '../modules/money-and-governance/cash-custody/index';
+import { operations as waiversOperations } from '../modules/money-and-governance/waivers/index';
+import { operations as committeeListsOperations } from '../modules/money-and-governance/committee-lists/index';
+import { operations as disputesOperations } from '../modules/money-and-governance/disputes/index';
 import {
   createFakePaymentGateway,
   createPayments,
@@ -49,6 +52,7 @@ import {
 } from '../modules/identity-and-registry/sites-and-areas/index';
 import {
   createTicketClosing,
+  createTicketCounts,
   operations as ticketingOperations,
   type CarOwnership,
   type FarAwayScanFlags,
@@ -131,6 +135,8 @@ export function composeRegistry(dependencies: ModuleDependencies, additionalOper
     ...auditLogOperations(dependencies),
     ...exportsOperations(dependencies),
     ...cashCustodyOperations(dependencies),
+    ...committeeListsOperations(dependencies),
+    ...disputesOperations(dependencies),
     ...licensingOperations(dependencies),
     ...moneyCheckOperations(dependencies),
     ...paymentsOperations(dependencies),
@@ -138,6 +144,7 @@ export function composeRegistry(dependencies: ModuleDependencies, additionalOper
     ...signalsOperations({ siteRegistry: dependencies.siteRegistry }),
     ...sitesOperations(dependencies),
     ...ticketingOperations(dependencies),
+    ...waiversOperations(dependencies),
     ...foundationOperations,
     ...additionalOperations,
   ]);
@@ -163,6 +170,7 @@ export function composeDeclaredRegistry(): OperationRegistry {
     carPresence: carPresenceFrom({ store: tickets, database, clock }),
     signInCodeSecret: INSPECTION_ONLY_SECRET,
     siteCodeSecret: INSPECTION_ONLY_SECRET,
+    tickets,
   });
   return composeRegistry(moduleDependenciesFor({ audit, clock, tokens, database }, area2, ticketingPortsFrom(area2), tickets, createFakePaymentGateway()));
 }
@@ -265,6 +273,7 @@ export function compose(options: ApplicationOptions, standIns: StandIns): Compos
     carPresence: standIns.chooseCarPresence({ store: tickets, database, clock }),
     signInCodeSecret: options.signInCodeSecret ?? options.tokenSecret,
     siteCodeSecret: options.siteCodeSecret ?? options.tokenSecret,
+    tickets,
   });
   const { accounts, signInCodes } = area2;
   const paymentGateway = options.moduleDependencies?.paymentGateway ?? createFakePaymentGateway();
@@ -421,6 +430,8 @@ interface Area2Construction {
   readonly carPresence: CarPresence;
   readonly signInCodeSecret: string;
   readonly siteCodeSecret: string;
+  /** Ticketing's store, for the map's free-space count. */
+  readonly tickets: TicketStore;
 }
 
 interface Area2Modules extends Pick<Area2Construction, 'signInCodeSecret' | 'siteCodeSecret'> {
@@ -434,7 +445,7 @@ interface Area2Modules extends Pick<Area2Construction, 'signInCodeSecret' | 'sit
  * Area 2's three modules over one database, wired the way their ports ask (P26 Q8, P27 Q3): access control gets its
  * SiteLocator from the site registry's tables, the registry gets Authorization, licensing gets both.
  */
-function composeArea2({ database, clock, tokens, carPresence, signInCodeSecret, siteCodeSecret }: Area2Construction): Area2Modules {
+function composeArea2({ database, clock, tokens, carPresence, signInCodeSecret, siteCodeSecret, tickets }: Area2Construction): Area2Modules {
   const sitesStores = createSitesStores();
   const signInCodes = new RecordingSignInCodeSender();
   const accounts = createAccountsAndAccessControl({
@@ -452,8 +463,8 @@ function composeArea2({ database, clock, tokens, carPresence, signInCodeSecret, 
     stores: sitesStores,
     authorization: accounts.authorization,
     siteCodeSecret,
-    freeSpaces: TICKET_COUNTS_NOT_WIRED_YET,
-    prices: PRICE_LIST_NOT_WIRED_YET,
+    freeSpaces: freeSpacesFromTickets(tickets, database, (siteId) => siteRegistry.capacityOf(siteId)),
+    prices: firstHourFeesFromPriceList(database),
     clock,
   });
   const licensing = createLicensingAssignmentAttendance({
@@ -517,21 +528,28 @@ function carPresenceFrom({ store, database, clock }: TicketPresenceSource): CarP
 }
 
 /**
- * Transitional (docs/team/QUESTIONS.md item 17): the registry's free-space count and first-hour fee come from Karim's ticket
- * counts and price list through two ports (P26 Q8b) that this file does not fill yet, so the map shows an unknown band
- * and no fee for every site, which the registry treats as "the source did not answer" (ADR-09).
+ * The map's free-space count (P26 Q8b, team work plan step 8): Ticketing's own count, the site's capacity minus
+ * its open tickets read from the committed tables (task B11, Rule G). The capacity is the registry's, asked late
+ * because the registry is built with this source.
  */
-const TICKET_COUNTS_NOT_WIRED_YET: FreeSpaceSource = {
-  freeSpaces: async () => {
-    throw new Error('the free-space count is not wired to ticketing yet');
-  },
-};
+function freeSpacesFromTickets(tickets: TicketStore, database: TableAccess, capacityOf: (siteId: string) => Promise<number | undefined>): FreeSpaceSource {
+  const counts = createTicketCounts({ sites: { capacityOf }, store: tickets });
+  return { freeSpaces: (siteId) => counts.freeSpaces(database, siteId) };
+}
 
-const PRICE_LIST_NOT_WIRED_YET: PriceSource = {
-  firstHourFee: async () => {
-    throw new Error('the first-hour fee is not wired to the price list yet');
-  },
-};
+/**
+ * The map's first-hour fee: the committee's price version valid at that moment, read from the price list in PostgreSQL.
+ * This price list only reads; a version is added only by Approvals, so it approves nothing itself.
+ */
+function firstHourFeesFromPriceList(database: TableAccess): PriceSource {
+  const prices = createPriceList({ tables: database, isApproved: () => false });
+  return {
+    firstHourFee: async (siteId, moment) => {
+      const lookup = await prices.versionValidAt(siteId, moment);
+      return lookup.found ? lookup.version.firstHourFee : undefined;
+    },
+  };
+}
 
 /**
  * Approvals' question "where does this licence's attendant work?", answered from Lino's licensing module: the licence

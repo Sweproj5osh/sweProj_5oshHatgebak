@@ -15,6 +15,7 @@ import type {
   PersonalData,
   PersonCreator,
   PlateReadRefusal,
+  NameReadRequest,
   PlateReadRequest,
   ResidencyRefusal,
   ServedPlate,
@@ -47,6 +48,7 @@ const ROLES_READING_SEEN_CARS_ONLY: readonly Role[] = ['attendant', 'inspector']
 
 /** The operation name the scope rules are asked about for every plate read, whichever route serves the plate. */
 export const PLATE_READ_OPERATION = 'personalData.readPlate';
+export const NAME_READ_OPERATION = 'personalData.readName';
 export const REGISTER_RESIDENCY_OPERATION = 'personalData.registerResidency';
 
 /**
@@ -143,6 +145,19 @@ export class PersonalDataService implements PersonalData {
     }
     const districtId = (await this.dependencies.siteLocator.locateSite(request.siteId))?.districtId;
     return succeed(districtId === undefined ? { plate: car.plate, ownerRef: car.ownerRef } : { plate: car.plate, ownerRef: car.ownerRef, districtId });
+  }
+
+  async readName(request: NameReadRequest): Promise<Result<string, PlateReadRefusal>> {
+    const person = await this.dependencies.people.find(this.database, request.personId);
+    if (person === undefined || person.erased) {
+      return fail('not resolvable');
+    }
+    const place = request.siteId === undefined ? {} : { siteId: request.siteId };
+    if (!(await this.dependencies.authorization.may(request.reader, NAME_READ_OPERATION, place))) {
+      return fail('refused');
+    }
+    const details = await this.dependencies.personalData.detailsOf(this.database, request.personId);
+    return details === undefined ? fail('not resolvable') : succeed(details.displayName);
   }
 
   /** A Member of the site's district (or the Chair) registers a car as resident at a site (P28 #31, task A16). */
