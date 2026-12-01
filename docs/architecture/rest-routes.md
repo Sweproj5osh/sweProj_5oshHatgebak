@@ -36,6 +36,12 @@ check, as an unknown path does.
 | assignments.assignInspector (write) | `PUT /inspector-assignments/:inspectorId` | `POST /assignments/inspectors` | `…/assignments-controller.ts` | — |
 | licences.issue (write) | `POST /licences` | unchanged | `identity-and-registry/licensing-assignment-attendance/licences-controller.ts` | — |
 | licences.status (read, staff-scoped) | `GET /attendants/:attendantId/licence` | `GET /licences/status` | `…/licences-controller.ts` | — |
+| licences.badge (read, open; any signed-in role; query `code`, the text of the badge's QR code; a forged code answers 400) | `GET /attendant-badges` | new | `…/badges-controller.ts` | DRIVER_BADGE_PATH |
+| licences.badgeCode (read, staff-scoped; member or Chair; the text to print on the attendant's badge) | `GET /attendants/:attendantId/badge-code` | new | `…/badges-controller.ts` | — |
+| evidence.attachPhoto (write; driver, attendant, inspector; body `content` base64, `contentType` image/jpeg or image/png, at most 2 MB; 415, 400, 413 refusals) | `POST /photos` | new | `messages-and-complaints/operations.ts` | DRIVER_PHOTOS_PATH |
+| complaints.reportMisconduct (write; driver; body `ticketId`, `text`, optional `photoId`; another driver's ticket is "unknown ticket" 404) | `POST /misconduct-reports` | new | `messages-and-complaints/operations.ts` | DRIVER_MISCONDUCT_REPORTS_PATH |
+| scores.rateTicket (write; driver; body `stars` 1 to 5; one rating per paid ticket: 409 "already rated" or "ticket not paid") | `PUT /tickets/:ticketId/rating` | new | `messages-and-complaints/operations.ts` | DRIVER_RATING_PATH |
+| notifications.mine (read, own; any role; one's own messages newest first) | `GET /notifications` | new | `messages-and-complaints/operations.ts` | DRIVER_NOTIFICATIONS_PATH |
 | attendance.clockIn (write) | `POST /attendances` | `POST /attendance/clock-in` | `identity-and-registry/licensing-assignment-attendance/attendance-controller.ts` | ATTENDANT_CLOCK_IN_PATH |
 | attendance.clockOut (write) | `PATCH /attendances/current` | `POST /attendance/clock-out` | `…/attendance-controller.ts` | — |
 | attendance.recordLocation (telemetry) | `POST /location-readings` | `POST /attendance/location-readings` | `…/attendance-controller.ts` | — |
@@ -90,7 +96,8 @@ check, as an unknown path does.
 | prices.current (read, open; 404 "no price known" without one) | `GET /sites/:siteId/prices/current` | new | `…/price-history/index.ts` | — |
 | ticketing.frequentSites (read, own; the driver's sites, most visited first, task B16) | `GET /frequent-sites` | new | `parking-and-prices/ticketing/tickets-controller.ts` | — |
 
-Registration order: cash custody's five operations follow the audit log's and precede licensing's; payments' five follow
-licensing's and precede the price-history reads, which precede sites' (`composeRegistry`, alphabetical by module). The
+Registration order: cash custody's five operations follow the audit log's and precede licensing's; the four of
+messages-and-complaints follow licensing's and precede the money check's; payments' five follow those and precede the
+price-history reads, which precede sites' (`composeRegistry`, alphabetical by module). The
 reconciliation of pending payments (`payments.settlePendingPayments`) is not a route: it is a scheduled job run as the system actor
 (`src/server/composition/pending-payments-job.ts`).

@@ -78,7 +78,7 @@ the scheduler runs each job once per due time across every server copy (ADR-28, 
 
 ## Where to read more
 - [docs/rules/ARCHITECTURE_RULES.md](docs/rules/ARCHITECTURE_RULES.md): the binding rules, the nine lettered rules A–I, the fitness functions.
-- [docs/adr/](docs/adr/README.md): the Architecture Decision Records (ADR-01 to ADR-28).
+- [docs/adr/](docs/adr/README.md): the Architecture Decision Records (ADR-01 to ADR-29).
 - [docs/architecture/jobs.md](docs/architecture/jobs.md): the scheduler and the jobs it runs (stale tickets, retention, outbox delivery).
 - [docs/archive/TEAM_TASKS.md](docs/archive/TEAM_TASKS.md): historical sprint tasks and measurements.
 - [docs/pdf/UML_Component_Architecture_V3_diagrams.pdf](docs/pdf/UML_Component_Architecture_V3_diagrams.pdf): the component diagrams.

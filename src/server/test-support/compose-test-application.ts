@@ -12,7 +12,9 @@ export type { ComposedApplication } from '../composition/compose-server';
 export type TestApplicationOptions = Omit<ApplicationOptions, 'database'> & { readonly database?: PostgresDatabase };
 
 /** The server's own composition (`composeServer`, real modules everywhere) over a fresh test database. */
-export function composeTestServer(options: Omit<Parameters<typeof composeServer>[0], 'database'> & { readonly database?: PostgresDatabase }): ComposedApplication {
+export function composeTestServer(
+  options: Omit<Parameters<typeof composeServer>[0], 'database'> & Pick<ApplicationOptions, 'moduleDependencies'> & { readonly database?: PostgresDatabase },
+): ComposedApplication {
   return composeServer({ ...options, database: options.database ?? freshTestDatabase() });
 }
 

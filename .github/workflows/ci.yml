@@ -38,3 +38,7 @@ jobs:
       - run: npm run bundle --workspace src/apps/mobile
         env:
           EXPO_PUBLIC_API_URL: https://localhost:3000
+      # ADR-25: the committee's browser build must export too (the driver app's work plan asked for it in CI).
+      - run: npm run bundle:web --workspace src/apps/mobile
+        env:
+          EXPO_PUBLIC_API_URL: https://localhost:3000

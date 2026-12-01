@@ -57,6 +57,7 @@ import {
   type TicketStore,
   type TicketingSites,
 } from '../modules/parking-and-prices/ticketing/index';
+import { createTicketCounts } from '../modules/parking-and-prices/ticketing/index';
 import { SystemClock, type Clock } from '../shared/clock';
 import type { EventSubscriber } from '../shared/events/event';
 import { createMessagesAndComplaints, messagesOperations, RecordingMessageDelivery, type MessagesAndComplaints } from '../modules/messages-and-complaints/index';
@@ -168,6 +169,7 @@ export function composeDeclaredRegistry(): OperationRegistry {
     carPresence: carPresenceFrom({ store: tickets, database, clock }),
     signInCodeSecret: INSPECTION_ONLY_SECRET,
     siteCodeSecret: INSPECTION_ONLY_SECRET,
+    mapSources: new LateBoundMapSources(),
   });
   return composeRegistry(moduleDependenciesFor({ audit, clock, tokens, database }, area2, ticketingPortsFrom(area2), tickets, createFakePaymentGateway(), new RecordingMessageDelivery()));
 }
@@ -236,7 +238,7 @@ export interface ComposedApplication {
  * modules fill ticketing's site, car-ownership and plate ports (P26 Q8b, P27 Q3, P28 #32–#33).
  */
 export function composeServer(
-  options: Pick<ApplicationOptions, 'database' | 'tokenSecret' | 'siteCodeSecret' | 'signInCodeSecret' | 'clock'>,
+  options: Pick<ApplicationOptions, 'database' | 'tokenSecret' | 'siteCodeSecret' | 'signInCodeSecret' | 'clock' | 'moduleDependencies'>,
 ): ComposedApplication {
   return compose(options, {
     chooseAccessChecks: (accounts) => accounts.authorization,
@@ -267,6 +269,7 @@ export function compose(options: ApplicationOptions, standIns: StandIns): Compos
   const audit = createHashChainedAuditTrail(new PostgresAuditLogStore(database.committed), clock);
   const tokens = createTokenIssuer(options.tokenSecret, clock);
   const tickets = new PostgresTicketStore();
+  const mapSources = new LateBoundMapSources();
   const area2 = composeArea2({
     database,
     clock,
@@ -274,6 +277,7 @@ export function compose(options: ApplicationOptions, standIns: StandIns): Compos
     carPresence: standIns.chooseCarPresence({ store: tickets, database, clock }),
     signInCodeSecret: options.signInCodeSecret ?? options.tokenSecret,
     siteCodeSecret: options.siteCodeSecret ?? options.tokenSecret,
+    mapSources,
   });
   const { accounts, signInCodes } = area2;
   const paymentGateway = options.moduleDependencies?.paymentGateway ?? createFakePaymentGateway();
@@ -282,6 +286,7 @@ export function compose(options: ApplicationOptions, standIns: StandIns): Compos
     ...moduleDependenciesFor({ audit, clock, tokens, database }, area2, standIns.chooseTicketingPorts(area2), tickets, paymentGateway, messageDeliveries),
     ...options.moduleDependencies,
   };
+  mapSources.bind(mapSourcesFrom(moduleDependencies, database));
   const registry = registryFor(options, moduleDependencies);
   const permissions = new PermissionTable(registry.all());
   const chainCommits = new SerialQueue();
@@ -440,6 +445,8 @@ interface Area2Construction {
   readonly carPresence: CarPresence;
   readonly signInCodeSecret: string;
   readonly siteCodeSecret: string;
+  /** The map's two sources, bound once ticketing and the price list exist (they are built after Area 2). */
+  readonly mapSources: FreeSpaceSource & PriceSource;
 }
 
 interface Area2Modules extends Pick<Area2Construction, 'signInCodeSecret' | 'siteCodeSecret'> {
@@ -453,7 +460,7 @@ interface Area2Modules extends Pick<Area2Construction, 'signInCodeSecret' | 'sit
  * Area 2's three modules over one database, wired the way their ports ask (P26 Q8, P27 Q3): access control gets its
  * SiteLocator from the site registry's tables, the registry gets Authorization, licensing gets both.
  */
-function composeArea2({ database, clock, tokens, carPresence, signInCodeSecret, siteCodeSecret }: Area2Construction): Area2Modules {
+function composeArea2({ database, clock, tokens, carPresence, signInCodeSecret, siteCodeSecret, mapSources }: Area2Construction): Area2Modules {
   const sitesStores = createSitesStores();
   const signInCodes = new RecordingSignInCodeSender();
   const accounts = createAccountsAndAccessControl({
@@ -471,8 +478,8 @@ function composeArea2({ database, clock, tokens, carPresence, signInCodeSecret, 
     stores: sitesStores,
     authorization: accounts.authorization,
     siteCodeSecret,
-    freeSpaces: TICKET_COUNTS_NOT_WIRED_YET,
-    prices: PRICE_LIST_NOT_WIRED_YET,
+    freeSpaces: mapSources,
+    prices: mapSources,
     clock,
   });
   const licensing = createLicensingAssignmentAttendance({
@@ -536,21 +543,48 @@ function carPresenceFrom({ store, database, clock }: TicketPresenceSource): CarP
 }
 
 /**
- * Transitional (docs/team/QUESTIONS.md item 17): the registry's free-space count and first-hour fee come from Karim's ticket
- * counts and price list through two ports (P26 Q8b) that this file does not fill yet, so the map shows an unknown band
- * and no fee for every site, which the registry treats as "the source did not answer" (ADR-09).
+ * The map's free-space band and first-hour fee come from ticketing's counts and the committee's price list through two
+ * ports (P26 Q8b). Area 2 is built before either exists, so the registry gets this holder, bound by `compose` once they
+ * do; until then, and whenever a source throws, the registry shows an unknown band and no fee (ADR-09). Wired for the
+ * driver's map of the team work plan (ADR-27).
  */
-const TICKET_COUNTS_NOT_WIRED_YET: FreeSpaceSource = {
-  freeSpaces: async () => {
-    throw new Error('the free-space count is not wired to ticketing yet');
-  },
-};
+class LateBoundMapSources implements FreeSpaceSource, PriceSource {
+  private sources: (FreeSpaceSource & PriceSource) | undefined;
 
-const PRICE_LIST_NOT_WIRED_YET: PriceSource = {
-  firstHourFee: async () => {
-    throw new Error('the first-hour fee is not wired to the price list yet');
-  },
-};
+  bind(sources: FreeSpaceSource & PriceSource): void {
+    this.sources = sources;
+  }
+
+  freeSpaces(siteId: string): Promise<number> {
+    return this.bound().freeSpaces(siteId);
+  }
+
+  firstHourFee(siteId: string, moment: Date): Promise<number> {
+    return this.bound().firstHourFee(siteId, moment);
+  }
+
+  private bound(): FreeSpaceSource & PriceSource {
+    if (this.sources === undefined) {
+      throw new Error('the map sources are not bound yet');
+    }
+    return this.sources;
+  }
+}
+
+/** Free spaces counted from the tickets (B11) and the first-hour fee of the price version valid at the moment (B3). */
+function mapSourcesFrom({ sites, tickets, prices }: ModuleDependencies, database: TableAccess): FreeSpaceSource & PriceSource {
+  const counts = createTicketCounts({ sites, store: tickets });
+  return {
+    freeSpaces: (siteId) => counts.freeSpaces(database, siteId),
+    async firstHourFee(siteId, moment) {
+      const lookup = await prices.versionValidAt(siteId, moment);
+      if (!lookup.found) {
+        throw new Error(lookup.reason);
+      }
+      return lookup.version.firstHourFee;
+    },
+  };
+}
 
 /**
  * Approvals' question "where does this licence's attendant work?", answered from Lino's licensing module: the licence
