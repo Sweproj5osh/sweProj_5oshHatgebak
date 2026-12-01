@@ -1,19 +1,19 @@
 import { randomUUID } from 'expo-crypto';
 import { fetchHandle } from '@5osh-hatgebak/shared-client/fetch-handle';
-import { createStaffClient, staffError, type StaffClient } from '@5osh-hatgebak/shared-client/staff/staff-client';
+import { createStaffClient, staffError, type MismatchSeen, type RoadBlockLine, type StaffClient } from '@5osh-hatgebak/shared-client/staff/staff-client';
 import { useMemo, useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import { Button, styles } from '../../controls';
 import type { ScreenProps } from '../../registry';
 import { serverAddress } from '../../server-address';
 
-type Page = 'complaint' | 'inspection' | 'road-block';
+type Page = 'complaint' | 'inspection' | 'road-block' | 'mismatch';
 
 /**
- * Staff reports (the team work plan): a complaint about a person, an inspection report for a site, and the confirmation
- * or rejection of a road-block report. The screens collect and display only (Rule A); who may complain about whom, and
- * what happens to a report, is the server's decision. The routes are the contract expected from the messages-and-
- * complaints slice; until its operations land, the server answers 404 and the screen says the action is unavailable.
+ * Staff reports (the team work plan, ADR-32): a complaint about a person, an inspection report for a site, a road block
+ * reported, listed, confirmed, rejected or cleared, and a mismatch between the street and the server's open tickets.
+ * The screens collect and display only (Rule A); who may complain about whom, and what happens to a report, is the
+ * server's decision, shown as the server said it.
  */
 export function StaffReports({ token, language }: ScreenProps) {
   const address = serverAddress();
@@ -30,6 +30,12 @@ function ReportForms({ client, language }: { client: StaffClient; language: Scre
   const [findings, setFindings] = useState('');
   const [reportId, setReportId] = useState('');
   const [reason, setReason] = useState('');
+  const [blockText, setBlockText] = useState('');
+  const [zoneId, setZoneId] = useState('');
+  const [blocks, setBlocks] = useState<readonly RoadBlockLine[]>();
+  const [mismatchKind, setMismatchKind] = useState<MismatchSeen['kind']>('car without ticket');
+  const [seen, setSeen] = useState('');
+  const [mismatchNote, setMismatchNote] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const working = useRef(false);
@@ -60,7 +66,9 @@ function ReportForms({ client, language }: { client: StaffClient; language: Scre
     { page: 'complaint', title: label('Complaint', 'شكوى') },
     { page: 'inspection', title: label('Inspection report', 'تقرير تفتيش') },
     { page: 'road-block', title: label('Road block', 'إغلاق طريق') },
+    { page: 'mismatch', title: label('Mismatch', 'عدم تطابق') },
   ];
+  const listBlocks = async () => setBlocks(await client.roadBlockReports(zoneId.trim() ? { zoneId: zoneId.trim() } : { siteId: siteId.trim() }));
   const sent = label('Sent to the server.', 'تم الإرسال إلى الخادم.');
 
   return (
@@ -100,6 +108,20 @@ function ReportForms({ client, language }: { client: StaffClient; language: Scre
 
       {page === 'road-block' && (
         <>
+          <Text>{label('Report a blocked road at your site (attendant) or in your zone (inspector).', 'أبلغ عن طريق مغلق عند موقفك (السايس) أو في منطقتك (المفتش).')}</Text>
+          {fields(label('Site reference', 'معرف الموقف'), siteId, setSiteId)}
+          {fields(label('What blocks the road', 'ما الذي يغلق الطريق'), blockText, setBlockText, 3)}
+          {action(label('Report the road block', 'أبلغ عن الإغلاق'), async () => {
+            setReportId(await client.reportRoadBlock(siteId.trim(), blockText.trim()));
+            setBlockText('');
+            setNotice(sent);
+          }, !siteId.trim() || !blockText.trim())}
+          {fields(label('Zone reference (inspector, optional)', 'معرف المنطقة (للمفتش، اختياري)'), zoneId, setZoneId)}
+          {action(label('Show road-block reports', 'اعرض بلاغات الإغلاق'), listBlocks, !siteId.trim() && !zoneId.trim())}
+          {blocks?.length === 0 && <Text>{label('No reports here.', 'لا توجد بلاغات هنا.')}</Text>}
+          {blocks?.map((block) => (
+            <Button key={block.reportId} label={`${block.reportId} · ${block.siteId} · ${block.state} · ${block.text}`} disabled={busy} onPress={() => setReportId(block.reportId)} />
+          ))}
           {fields(label('Road-block report reference', 'معرف بلاغ إغلاق الطريق'), reportId, setReportId)}
           {action(label('Confirm the block', 'أكد الإغلاق'), async () => {
             await client.confirmRoadBlock(reportId.trim());
@@ -111,6 +133,29 @@ function ReportForms({ client, language }: { client: StaffClient; language: Scre
             setReason('');
             setNotice(sent);
           }, !reportId.trim() || !reason.trim())}
+          {action(label('The road is open again: clear the block', 'الطريق مفتوح: ارفع الإغلاق'), async () => {
+            await client.clearRoadBlock(reportId.trim(), reason.trim());
+            setReason('');
+            setNotice(sent);
+          }, !reportId.trim() || !reason.trim())}
+        </>
+      )}
+
+      {page === 'mismatch' && (
+        <>
+          <Text>{label('What you see on the street against the server\'s open tickets; the server decides whether it is a mismatch.', 'ما تراه في الشارع مقابل التذاكر المفتوحة؛ الخادم يقرر إن كان عدم تطابق.')}</Text>
+          {fields(label('Site reference', 'معرف الموقف'), siteId, setSiteId)}
+          <Button label={`${mismatchKind === 'car without ticket' ? '✓ ' : ''}${label('A car with no ticket', 'سيارة بلا تذكرة')}`} disabled={busy} onPress={() => setMismatchKind('car without ticket')} />
+          <Button label={`${mismatchKind === 'ticket without car' ? '✓ ' : ''}${label('A ticket with no car', 'تذكرة بلا سيارة')}`} disabled={busy} onPress={() => setMismatchKind('ticket without car')} />
+          {fields(mismatchKind === 'car without ticket' ? label('Plate', 'اللوحة') : label('Ticket reference', 'معرف التذكرة'), seen, setSeen)}
+          {fields(label('Note (optional)', 'ملاحظة (اختياري)'), mismatchNote, setMismatchNote, 3)}
+          {action(label('Report the mismatch', 'أبلغ عن عدم التطابق'), async () => {
+            const what: MismatchSeen = mismatchKind === 'car without ticket' ? { kind: mismatchKind, plate: seen.trim() } : { kind: mismatchKind, ticketId: seen.trim() };
+            await client.reportMismatch(siteId.trim(), what, mismatchNote);
+            setSeen('');
+            setMismatchNote('');
+            setNotice(sent);
+          }, !siteId.trim() || !seen.trim())}
         </>
       )}
     </>

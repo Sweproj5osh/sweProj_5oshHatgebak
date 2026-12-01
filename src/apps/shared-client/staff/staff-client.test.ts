@@ -5,7 +5,7 @@ import { closedTicket, openTicket, TicketSeeder } from '../../../server/modules/
 import { composeTestApplication } from '../../../server/test-support/compose-test-application';
 import { TEST_TOKEN_SECRET, tokenFor } from '../../../server/test-support/test-helpers';
 import { answerDroppingHandle } from '../../test-support/answer-dropping-handle';
-import { ServerTransportError } from '../server-call';
+import { ServerCall, ServerTransportError } from '../server-call';
 import { createStaffClient, staffError } from './staff-client';
 
 /**
@@ -98,10 +98,20 @@ describe('Staff App attendant mode through the client', () => {
   });
 
   it('a route the server does not have yet reads as unavailable, not as a fault', async () => {
+    const { application, nextRequestId } = await setUp();
+    // The complaints route this test first called exists now (ADR-32), so a route no server has stands in for it.
+    const missing = new ServerCall({ handle: application.handle, token: () => tokenFor('attendant') });
+
+    const error = await missing.write('/no-such-route', nextRequestId(), {}).catch((thrown: unknown) => thrown);
+
+    expect(staffError(error)).toBe('This action is unavailable on the server.');
+  });
+
+  it('a complaint the server refuses shows the server\'s own word: an attendant has nobody below them', async () => {
     const { attendant } = await setUp();
 
     const error = await attendant.fileComplaint('inspector-1', 'Rude at the gate').catch((thrown: unknown) => thrown);
 
-    expect(staffError(error)).toBe('This action is unavailable on the server.');
+    expect(staffError(error)).toBe('cannot complain upward');
   });
 });

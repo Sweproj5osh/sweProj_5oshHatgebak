@@ -1,8 +1,7 @@
 /**
  * HTTP routes the Staff App uses in attendant and inspector mode, as the owners' operation files declare them on main
- * (ADR-22; the transport fills each `:name` from the body or query). The last four are the contract the staff report
- * screens expect from Marcelino's messages-and-complaints slice (complaints, inspections and road blocks); until his
- * operations land, the server answers them with 404 and the screen says the action is unavailable.
+ * (ADR-22; the transport fills each `:name` from the body or query). The staff reports at the end are Marcelino's
+ * messages-and-complaints slice (complaints, inspections, road blocks and mismatch reports, ADR-32).
  */
 export const STAFF_CLOCK_IN_PATH = '/attendances';
 export const STAFF_CLOCK_OUT_PATH = '/attendances/current';
@@ -19,8 +18,11 @@ export const STAFF_DEPOSIT_REJECTION_PATH = '/deposits/:depositId/rejection';
 export const STAFF_OFF_SITE_FLAGS_PATH = '/off-site-flags';
 export const STAFF_PRICE_HISTORY_PATH = '/sites/:siteId/prices';
 
-/** Expected from the messages-and-complaints slice; not on main yet. */
+/** The staff reports of the messages-and-complaints slice. */
 export const STAFF_COMPLAINTS_PATH = '/complaints';
 export const STAFF_INSPECTION_REPORTS_PATH = '/inspection-reports';
+export const STAFF_ROAD_BLOCK_REPORTS_PATH = '/road-block-reports';
 export const STAFF_ROAD_BLOCK_CONFIRMATION_PATH = '/road-block-reports/:reportId/confirmation';
 export const STAFF_ROAD_BLOCK_REJECTION_PATH = '/road-block-reports/:reportId/rejection';
+export const STAFF_ROAD_BLOCK_CLEARANCE_PATH = '/road-block-reports/:reportId/clearance';
+export const STAFF_MISMATCH_REPORTS_PATH = '/mismatch-reports';

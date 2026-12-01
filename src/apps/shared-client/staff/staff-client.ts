@@ -20,12 +20,28 @@ import {
   STAFF_DEPOSIT_REJECTION_PATH,
   STAFF_DEPOSITS_PATH,
   STAFF_INSPECTION_REPORTS_PATH,
+  STAFF_MISMATCH_REPORTS_PATH,
   STAFF_OFF_SITE_FLAGS_PATH,
   STAFF_OWN_DEPOSITS_PATH,
+  STAFF_ROAD_BLOCK_CLEARANCE_PATH,
   STAFF_ROAD_BLOCK_CONFIRMATION_PATH,
   STAFF_ROAD_BLOCK_REJECTION_PATH,
+  STAFF_ROAD_BLOCK_REPORTS_PATH,
   STAFF_WALK_IN_CARS_PATH,
 } from './staff-routes';
+
+/** A road-block report as the staff screens list it; the decisions are the server's. */
+export interface RoadBlockLine {
+  readonly reportId: string;
+  readonly siteId: string;
+  readonly reporterRef: string;
+  readonly text: string;
+  readonly reportedAt: string;
+  readonly state: string;
+}
+
+/** What an inspector saw: a car parked with no ticket (its plate), or an open ticket whose car is gone. */
+export type MismatchSeen = { readonly kind: 'car without ticket'; readonly plate: string } | { readonly kind: 'ticket without car'; readonly ticketId: string };
 
 export interface StaffTicket {
   readonly ticketId: string;
@@ -151,6 +167,15 @@ export function createStaffClient(handle: EntryPointHandle, token: string, creat
     fileInspectionReport: (siteId: string, text: string) => write('inspection report', STAFF_INSPECTION_REPORTS_PATH, { siteId, text }),
     confirmRoadBlock: (reportId: string) => write('confirm road block', STAFF_ROAD_BLOCK_CONFIRMATION_PATH, { reportId }),
     rejectRoadBlock: (reportId: string, reason: string) => write('reject road block', STAFF_ROAD_BLOCK_REJECTION_PATH, { reportId, reason }),
+    /** An attendant at their own site, or an inspector of the zone; the answer names the report the inspector decides on. */
+    reportRoadBlock: async (siteId: string, text: string) => requiredString(await write('report road block', STAFF_ROAD_BLOCK_REPORTS_PATH, { siteId, text }), 'reportId'),
+    /** Newest first; an attendant names their own site, an inspector a site or their zone. */
+    roadBlockReports: async (place: { readonly siteId: string } | { readonly zoneId: string }) =>
+      requiredList(await server.read(STAFF_ROAD_BLOCK_REPORTS_PATH, { ...place }), 'reports').map((value) => readRoadBlock(asRecord(value))),
+    clearRoadBlock: async (reportId: string, reason: string) => readRoadBlock(requiredRecord(await write('clear road block', STAFF_ROAD_BLOCK_CLEARANCE_PATH, { reportId, reason }), 'report')),
+    /** The server decides from its own tickets whether it is a mismatch; the plate becomes a car reference there. */
+    reportMismatch: async (siteId: string, seen: MismatchSeen, text?: string) =>
+      requiredString(await write('mismatch report', STAFF_MISMATCH_REPORTS_PATH, { siteId, ...seen, ...(text === undefined || text.trim() === '' ? {} : { text }) }), 'reportId'),
   };
 }
 
@@ -162,6 +187,17 @@ export function staffError(error: unknown): string {
   if (error instanceof ServerRefusedError && error.refusal.startsWith('no operation at')) return 'This action is unavailable on the server.';
   if (error instanceof ServerRefusedError) return error.refusal;
   return 'The request could not be completed.';
+}
+
+function readRoadBlock(report: ServerAnswer): RoadBlockLine {
+  return {
+    reportId: requiredString(report, 'reportId'),
+    siteId: requiredString(report, 'siteId'),
+    reporterRef: requiredString(report, 'reporterRef'),
+    text: requiredString(report, 'text'),
+    reportedAt: requiredString(report, 'reportedAt'),
+    state: requiredString(report, 'state'),
+  };
 }
 
 function readTicket(ticket: ServerAnswer): StaffTicket {

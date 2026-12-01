@@ -5,6 +5,7 @@ import { CommitteeHome } from './features/committee/CommitteeHome';
 import { PricesAndApprovals } from './features/committee/PricesAndApprovals';
 import { AttendantsAndTickets } from './features/committee/AttendantsAndTickets';
 import { StaffReports } from './features/staff/StaffReports';
+import { ComplaintsAndReports } from './features/committee/ComplaintsAndReports';
 import { DashboardHome } from './features/dashboard/DashboardHome';
 import { InspectorPriority } from './features/inspector/InspectorPriority';
 import type { ComponentType } from 'react';
@@ -33,4 +34,5 @@ export const screens: readonly Screen[] = [
   { key: 'committee-dashboard', role: 'committee', title: { en: 'Money check', ar: 'مراجعة النقد' }, component: DashboardHome },
   { key: 'committee-prices', role: 'committee', title: { en: 'Prices & approvals', ar: 'الأسعار والموافقات' }, component: PricesAndApprovals },
   { key: 'committee-attendants', role: 'committee', title: { en: 'Attendants & tickets', ar: 'السايس والتذاكر' }, component: AttendantsAndTickets },
+  { key: 'committee-reports', role: 'committee', title: { en: 'Complaints & reports', ar: 'الشكاوى والبلاغات' }, component: ComplaintsAndReports },
 ];
