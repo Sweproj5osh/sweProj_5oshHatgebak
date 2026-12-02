@@ -6,6 +6,8 @@ import type { HttpResponse, HttpMethod } from '../shared/operation-contract';
 import type { HttpRequest } from './http';
 
 const METHODS: readonly HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+/** A browser page on this computer: http or https, localhost or 127.0.0.1, any port. */
+const LOCAL_BROWSER_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
 
 export const TLS_CERT_PATH_VARIABLE = 'TLS_CERT_PATH';
 export const TLS_KEY_PATH_VARIABLE = 'TLS_KEY_PATH';
@@ -44,9 +46,40 @@ export function tlsEndsAtHostEdge(environment: NodeJS.ProcessEnv): boolean {
   return environment[TLS_ENDS_AT_HOST_EDGE_VARIABLE] === 'true';
 }
 
-/** The humble adapter between Node's https module and the pipeline: parse, hand over, serialise. No rules here. */
-export function createHttpsServer(handle: RequestHandler, certificate: TlsCertificate): Server {
-  return createServer({ cert: certificate.cert, key: certificate.key }, listenerFor(handle, clientAddressOf));
+/**
+ * The humble adapter between Node's https module and the pipeline: parse, hand over, serialise. No rules here.
+ * `localBrowsers` (prototype mode only, ADR-34) lets a web page on this computer call the server from its own port.
+ */
+export function createHttpsServer(handle: RequestHandler, certificate: TlsCertificate, options: { readonly localBrowsers?: boolean } = {}): Server {
+  const serve = listenerFor(handle, clientAddressOf);
+  return createServer({ cert: certificate.cert, key: certificate.key }, options.localBrowsers === true ? answeringLocalBrowsers(serve) : serve);
+}
+
+/**
+ * Prototype mode (ADR-34): the committee's development web page runs on its own port, so the browser asks before each
+ * call (an OPTIONS request) and reads an answer only when the server names the page's origin. Only an origin on this
+ * computer is named; every token and permission is still checked by the pipeline, and other origins are served as before.
+ */
+function answeringLocalBrowsers(serve: (incoming: IncomingMessage, outgoing: ServerResponse) => Promise<void>) {
+  return (incoming: IncomingMessage, outgoing: ServerResponse): void => {
+    const origin = incoming.headers.origin;
+    if (typeof origin !== 'string' || !LOCAL_BROWSER_ORIGIN.test(origin)) {
+      void serve(incoming, outgoing);
+      return;
+    }
+    outgoing.setHeader('access-control-allow-origin', origin);
+    outgoing.setHeader('vary', 'Origin');
+    if (incoming.method === 'OPTIONS') {
+      outgoing.writeHead(204, {
+        'access-control-allow-methods': METHODS.join(', '),
+        'access-control-allow-headers': 'authorization, content-type, x-request-id',
+        'access-control-max-age': '600',
+      });
+      outgoing.end();
+      return;
+    }
+    void serve(incoming, outgoing);
+  };
 }
 
 /**
