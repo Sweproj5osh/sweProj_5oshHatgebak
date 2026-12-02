@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { driverError, siteFromCode, type DriverClient } from '@5osh-hatgebak/shared-client/driver/driver-client';
 import type { NearbySite } from '@5osh-hatgebak/shared-client/map/driver-map-api';
 import type { ScreenProps } from '../../registry';
-import { Badge, Button, CameraSheet, Empty, Field, labeller, List, Loading, money, moment, Notice, Page, Panel, Pill, Plate, Row, Section, Sheet, space, Text, useRun } from '../../ui';
+import { Badge, Button, CameraSheet, Choices, Empty, Field, labeller, List, Loading, money, moment, Notice, Page, Panel, Pill, Plate, Row, Section, Sheet, space, Text, useRun } from '../../ui';
 import { AddCar } from './CarsScreen';
 import { driverClient, rememberSites, siteName } from './driver-session';
 import { EndParking } from './EndParking';
@@ -222,6 +222,9 @@ function Park({ client, language, focused }: { client: DriverClient; language: S
               <Field label={label('Code', 'الرمز')} value={start.code} editable={!busy} onChangeText={code => setStart({ ...start, code, siteId: siteFromCode(code) || start.siteId })}
                 hint={start.code.trim() ? label('Code ready.', 'الرمز جاهز.') : label('Scan it, or paste the code text here.', 'امسحه، أو الصق نص الرمز هنا.')} />
               <Button kind="secondary" icon="qr-code-outline" disabled={busy} label={start.code ? label('Scan again', 'امسح مرة أخرى') : label('Scan the entry code', 'امسح رمز الدخول')} onPress={() => setStart({ ...start, stage: 'camera' })} />
+              {!chosenSite && sites && sites.length > 0 && (
+                <Choices disabled={busy} value={start.siteId} onChange={siteId => setStart({ ...start, siteId })} options={sites.map(site => ({ value: site.siteId, label: site.label }))} />
+              )}
               {!chosenSite && <Field label={label('Site reference', 'معرف الموقف')} value={start.siteId} editable={!busy} onChangeText={siteId => setStart({ ...start, siteId })}
                 hint={label('Filled in from the code.', 'يُملأ من الرمز.')} />}
             </Section>

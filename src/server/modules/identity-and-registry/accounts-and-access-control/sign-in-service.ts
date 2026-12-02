@@ -24,6 +24,11 @@ export interface SignInDependencies {
   /** Creates the driver a phone nobody registered becomes when its code is confirmed, inside the sign-in's unit of work. */
   registerDriver(transaction: TableAccess, phone: string): Promise<PersonId>;
   readonly clock: Clock;
+  /**
+   * Prototype mode, development only (ADR-34): any code passes for a phone that asked for one, the empty code too, and
+   * a committee member with no password yet signs in without one. The start-up refuses it in production; absent, off.
+   */
+  readonly prototypeMode?: boolean;
 }
 
 /**
@@ -99,7 +104,7 @@ export class SignInService implements SignIn {
     if (new Date(challenge.expiresAt) <= now) {
       return fail('code expired');
     }
-    if (!codeMatches(this.dependencies.codeHashSecret, challenge.phone, code, challenge.codeHash)) {
+    if (this.dependencies.prototypeMode !== true && !codeMatches(this.dependencies.codeHashSecret, challenge.phone, code, challenge.codeHash)) {
       return this.recordFailedAttempt(challenge, now, 'wrong code');
     }
     if (challenge.personId !== undefined) {
@@ -119,10 +124,13 @@ export class SignInService implements SignIn {
     if (person === undefined || !needsSecondStep(person.role)) {
       return undefined;
     }
+    const stored = await this.dependencies.passwords.find(this.database, personId);
+    if (stored === undefined && this.dependencies.prototypeMode === true) {
+      return undefined;
+    }
     if (password === undefined || password === '') {
       return 'second step required';
     }
-    const stored = await this.dependencies.passwords.find(this.database, personId);
     if (stored === undefined) {
       return 'password not set';
     }

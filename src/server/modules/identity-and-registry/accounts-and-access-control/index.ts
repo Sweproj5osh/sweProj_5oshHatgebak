@@ -293,6 +293,8 @@ export interface AccountsAndAccessControlDependencies {
   /** The server secret that keys the stored hash of every sign-in code (P23). */
   readonly signInCodeSecret: string;
   readonly clock: Clock;
+  /** Prototype mode, development only (ADR-34): any sign-in code passes; see `SignInDependencies`. Absent, it is off. */
+  readonly prototypeMode?: boolean;
 }
 
 export interface AccountsAndAccessControl {
@@ -306,7 +308,7 @@ export interface AccountsAndAccessControl {
 
 /** The composition root builds this module through this one function; nothing else constructs its internals. */
 export function createAccountsAndAccessControl(dependencies: AccountsAndAccessControlDependencies): AccountsAndAccessControl {
-  const { database, stores, siteLocator, carPresence, signInCodeSender, tokenIssuer, signInCodeSecret, clock } = dependencies;
+  const { database, stores, siteLocator, carPresence, signInCodeSender, tokenIssuer, signInCodeSecret, clock, prototypeMode } = dependencies;
   const authorization = new AuthorizationService({ database, people: stores.people, accessFacts: stores.accessFacts, siteLocator });
   const personalData = new PersonalDataService({
     database,
@@ -332,6 +334,7 @@ export function createAccountsAndAccessControl(dependencies: AccountsAndAccessCo
     codeHashSecret: signInCodeSecret,
     registerDriver: (transaction, phone) => personalData.registerDriverByPhone(transaction, phone),
     clock,
+    prototypeMode: prototypeMode === true,
   });
   return {
     authorization,

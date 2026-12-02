@@ -74,7 +74,7 @@ check, as an unknown path does.
 | sites.createSite (write) | `POST /sites` | unchanged | `identity-and-registry/sites-and-areas/sites-controller.ts` | — |
 | sites.replaceOutline (write) | `PUT /sites/:siteId/outline` | `POST /sites/outline` | `…/sites-controller.ts` | — |
 | sites.changeCapacity (write) | `POST /sites/:siteId/capacity-changes` | `POST /sites/capacity` | `…/sites-controller.ts` | — |
-| sites.setWeeklyHours (write) | `PUT /sites/:siteId/opening-hours` | `POST /sites/hours` | `…/sites-controller.ts` | — |
+| sites.setWeeklyHours (write) | `PUT /sites/:siteId/opening-hours` | `POST /sites/hours` | `…/sites-controller.ts` | COMMITTEE_OPENING_HOURS_PATH |
 | sites.declareSpecialEvent (write) | `POST /sites/:siteId/special-events` | `POST /sites/special-events` | `…/sites-controller.ts` | — |
 | sites.details (read, open) | `GET /sites/:siteId` | `GET /sites/details` | `…/sites-controller.ts` | — |
 | sites.statusNow (read, open) | `GET /sites/:siteId/status` | `GET /sites/status` | `…/sites-controller.ts` | — |

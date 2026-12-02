@@ -109,6 +109,11 @@ Privacy (Law 151 of 2020) is a constraint, obeyed not ranked. Performance, scala
 - Sign-in is the one door without a token (ADR-15): the `public` operation kind, with request id, server-clock rule,
   body validation, unit of work, redacted audit entry (actor: the client address), events, and a rate limit per phone
   and per address that only this kind has. Only `requestSignInCode` and `signIn` are public (F13).
+- Prototype mode (ADR-34, proposed), for development and presentations only: with `PROTOTYPE_MODE=true` any one-time
+  code passes (the empty one too), a committee member with no password yet signs in without one, any typed entry, exit
+  or site code counts as the expected site's, and the sign-in rate limits are lifted. Every write is still audited and
+  every permission still checked. The server refuses the switch, and does not start, behind a host edge or with
+  `NODE_ENV=production`.
 - **Measurements are not actions; decisions are.** A `telemetry` operation (a location reading) is token-checked,
   rate-limited (one per person per minute), body-validated, and written into its module's tables with no request id,
   no audit entry and no event. The flag a measurement may raise is an ordinary audited write.

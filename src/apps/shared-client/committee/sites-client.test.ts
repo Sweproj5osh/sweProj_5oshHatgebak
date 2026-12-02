@@ -45,6 +45,15 @@ describe('the committee site screen through its client', () => {
     expect(refused).toMatchObject({ status: 400, refusal: 'reason required' });
   });
 
+  it('sets a site\'s weekly opening hours as typed, and shows the server\'s refusal of text that is not hours', async () => {
+    const { member } = await setUp();
+
+    await expect(member.setOpeningHours('site-1', 'daily 00:00-24:00')).resolves.toBeUndefined();
+    const refused = await member.setOpeningHours('site-1', 'whenever').catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(ServerRefusedError);
+    expect(refused).toMatchObject({ status: 400 });
+  });
+
   it('declares a closure for an evening, in Cairo wall-clock time', async () => {
     const { member } = await setUp();
     const from = localDateTimeFromText('2026-12-20 18:00');

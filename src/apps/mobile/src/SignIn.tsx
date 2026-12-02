@@ -22,10 +22,12 @@ export function SignIn({ address, mode, onSession, onDriverPreview }: {
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [sent, setSent] = useState(false);
+  /** The phone step reached the server; the offline driver preview is only for a server that could not be reached. */
+  const [reached, setReached] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<'connection' | 'refused' | 'role' | 'unexpected' | undefined>();
   const submit = async () => {
-    if (onDriverPreview && sent && code.trim() === '') {
+    if (onDriverPreview && sent && !reached && code.trim() === '') {
       onDriverPreview();
       return;
     }
@@ -42,6 +44,7 @@ export function SignIn({ address, mode, onSession, onDriverPreview }: {
     try {
       if (!sent) {
         const result = await client.submitPhone(phone);
+        if (result.ok) setReached(true);
         if (result.ok || (onDriverPreview && result.error === 'connection lost')) setSent(true);
         else setError(result.error === 'connection lost' ? 'connection' : 'refused');
         return;
@@ -86,9 +89,9 @@ export function SignIn({ address, mode, onSession, onDriverPreview }: {
         )}
         <Notice notice={error && { tone: 'error', text: messages[error][arabic ? 'ar' : 'en'] }} />
         <Button busy={busy} icon={sent ? 'log-in-outline' : 'chatbubble-ellipses-outline'} label={sent ? label('Sign in', 'تسجيل الدخول') : label('Send code', 'إرسال الرمز')} onPress={() => void submit()} />
-        {sent && <Button kind="quiet" label={label('Use another number', 'استخدم رقمًا آخر')} disabled={busy} onPress={() => { setSent(false); setCode(''); setError(undefined); }} />}
+        {sent && <Button kind="quiet" label={label('Use another number', 'استخدم رقمًا آخر')} disabled={busy} onPress={() => { setSent(false); setReached(false); setCode(''); setError(undefined); }} />}
       </Panel>
-      {onDriverPreview && sent && <Text variant="caption" tone="faint">{label('Development build: leave the code empty to preview the driver screens.', 'نسخة التطوير: اترك الرمز فارغًا لمعاينة شاشات السائق.')}</Text>}
+      {onDriverPreview && sent && !reached && <Text variant="caption" tone="faint">{label('Development build: leave the code empty to preview the driver screens.', 'نسخة التطوير: اترك الرمز فارغًا لمعاينة شاشات السائق.')}</Text>}
     </View>
   );
 }

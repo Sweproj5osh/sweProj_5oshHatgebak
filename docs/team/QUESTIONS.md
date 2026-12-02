@@ -155,3 +155,11 @@ what the branch does today so the decision can be checked against running code, 
 
 - [ ] Agree on no-cost delivery for real one-time sign-in codes. The server currently records codes in memory.
 - [ ] Remove the development-only empty-code driver preview after device testing.
+
+## Open after the app redesign and prototype mode (ADR-33, ADR-34, 2 December 2026)
+
+- [ ] Accept or change ADR-33 (the app's design kit packages) and ADR-34 (prototype mode). Both are on main.
+- [ ] How the first Chair sets a password on a real server. A Chair needs a password to sign in and only a signed-in
+      person can set one, so a fresh server has no way into the committee screens outside prototype mode.
+- [ ] No server route gives a site's signed entry and exit codes, or the inspector's zone, to the people who need them;
+      the app still asks the inspector to type a zone reference and the driver an account reference for erasure.

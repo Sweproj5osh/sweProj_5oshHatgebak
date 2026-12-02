@@ -1,4 +1,4 @@
-import type { RateLimit } from '../shared/rate-limiter';
+import type { RateLimit, RateLimiter } from '../shared/rate-limiter';
 
 const TEN_MINUTES = 10 * 60 * 1000;
 
@@ -14,3 +14,16 @@ const ONE_MINUTE = 60 * 1000;
 export const TELEMETRY_READINGS_PER_PERSON: RateLimit = { maximumAttempts: 1, windowMilliseconds: ONE_MINUTE };
 
 export const TOO_MANY_ATTEMPTS = 'too many attempts; wait a few minutes and try again';
+
+/** Every key the public operations count attempts under starts with this. */
+export const PUBLIC_ATTEMPTS_KEY_PREFIX = 'public/';
+
+/**
+ * Prototype mode, development only (ADR-34): a presenter signs in again and again from one simulator, so the public
+ * operations' limits are lifted; every other limit (the telemetry one) still counts.
+ */
+export function withoutPublicLimits(limiter: RateLimiter): RateLimiter {
+  return {
+    attempt: (key, limit) => (key.startsWith(PUBLIC_ATTEMPTS_KEY_PREFIX) ? Promise.resolve('admitted') : limiter.attempt(key, limit)),
+  };
+}

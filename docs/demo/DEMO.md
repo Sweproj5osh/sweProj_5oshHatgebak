@@ -1,7 +1,8 @@
 # Demo guide: Street Parking Management System (Cairo)
 
-The app has no user interface yet, so these demos drive the **real application code** from the terminal and print each
-request and the server's answer, the way a phone app would see them. Nothing under `src/` is changed or mocked by
+These demos drive the **real application code** from the terminal and print each request and the server's answer, the
+way a phone app would see them. To present the app itself on a simulator, use prototype mode and its seed instead
+([Present the prototype](../setup/mobile-app.md#present-the-prototype), ADR-34). Nothing under `src/` is changed or mocked by
 the demos; they call the same entry point the tests and `npm start` use.
 
 ## Run it

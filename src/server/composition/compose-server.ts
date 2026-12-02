@@ -3,6 +3,7 @@ import { PostgresAuditLogStore } from '../adapters/postgres/postgres-audit-log-s
 import { PostgresDatabase } from '../adapters/postgres/postgres-database';
 import { PostgresOutboxStore } from '../adapters/postgres/postgres-outbox-store';
 import { PostgresSlidingWindowRateLimiter } from '../adapters/postgres/postgres-rate-limiter';
+import { withoutPublicLimits } from '../http/rate-limits';
 import { PostgresResponseStore } from '../adapters/postgres/postgres-response-store';
 import { PostgresTicketStore } from '../adapters/postgres/postgres-ticket-store';
 import {
@@ -179,6 +180,7 @@ export function composeDeclaredRegistry(): OperationRegistry {
     signInCodeSecret: INSPECTION_ONLY_SECRET,
     siteCodeSecret: INSPECTION_ONLY_SECRET,
     mapSources: new LateBoundMapSources(),
+    prototypeMode: false,
   });
   return composeRegistry(moduleDependenciesFor({ audit, clock, tokens, database }, area2, ticketingPortsFrom(area2), tickets, createFakePaymentGateway(), new RecordingMessageDelivery()));
 }
@@ -194,6 +196,11 @@ export interface ApplicationOptions {
   readonly siteCodeSecret?: string;
   readonly signInCodeSecret?: string;
   readonly clock?: Clock;
+  /**
+   * Prototype mode, development only (ADR-34): any sign-in code and any typed site code pass, and the sign-in rate
+   * limits are lifted. main.ts sets it from `PROTOTYPE_MODE`; absent, it is off.
+   */
+  readonly prototypeMode?: boolean;
   /** Who answers live status, bound site and scope in tests. Absent: everyone is live. The server never uses this. */
   readonly accessChecks?: AccessChecks;
   /** Test-only: the ports a test fills with its own fakes, in place of the stand-ins the test application uses. */
@@ -247,7 +254,7 @@ export interface ComposedApplication {
  * modules fill ticketing's site, car-ownership and plate ports (P26 Q8b, P27 Q3, P28 #32–#33).
  */
 export function composeServer(
-  options: Pick<ApplicationOptions, 'database' | 'tokenSecret' | 'siteCodeSecret' | 'signInCodeSecret' | 'clock' | 'moduleDependencies'>,
+  options: Pick<ApplicationOptions, 'database' | 'tokenSecret' | 'siteCodeSecret' | 'signInCodeSecret' | 'clock' | 'moduleDependencies' | 'prototypeMode'>,
 ): ComposedApplication {
   return compose(options, {
     chooseAccessChecks: (accounts) => accounts.authorization,
@@ -287,6 +294,7 @@ export function compose(options: ApplicationOptions, standIns: StandIns): Compos
     signInCodeSecret: options.signInCodeSecret ?? options.tokenSecret,
     siteCodeSecret: options.siteCodeSecret ?? options.tokenSecret,
     mapSources,
+    prototypeMode: options.prototypeMode === true,
   });
   const { accounts, signInCodes } = area2;
   const paymentGateway = options.moduleDependencies?.paymentGateway ?? createFakePaymentGateway();
@@ -335,7 +343,7 @@ export function compose(options: ApplicationOptions, standIns: StandIns): Compos
     accessChecks: standIns.chooseAccessChecks(accounts),
     responses: new PostgresResponseStore(database.committed, clock),
     writeLocks: new KeyedSerialQueue(),
-    rateLimiter: new PostgresSlidingWindowRateLimiter(database, clock),
+    rateLimiter: options.prototypeMode === true ? withoutPublicLimits(new PostgresSlidingWindowRateLimiter(database, clock)) : new PostgresSlidingWindowRateLimiter(database, clock),
   });
   return {
     handle,
@@ -462,6 +470,7 @@ interface Area2Construction {
   readonly siteCodeSecret: string;
   /** The map's two sources, bound once ticketing and the price list exist (they are built after Area 2). */
   readonly mapSources: FreeSpaceSource & PriceSource;
+  readonly prototypeMode: boolean;
 }
 
 interface Area2Modules extends Pick<Area2Construction, 'signInCodeSecret' | 'siteCodeSecret'> {
@@ -475,7 +484,7 @@ interface Area2Modules extends Pick<Area2Construction, 'signInCodeSecret' | 'sit
  * Area 2's three modules over one database, wired the way their ports ask (P26 Q8, P27 Q3): access control gets its
  * SiteLocator from the site registry's tables, the registry gets Authorization, licensing gets both.
  */
-function composeArea2({ database, clock, tokens, carPresence, signInCodeSecret, siteCodeSecret, mapSources }: Area2Construction): Area2Modules {
+function composeArea2({ database, clock, tokens, carPresence, signInCodeSecret, siteCodeSecret, mapSources, prototypeMode }: Area2Construction): Area2Modules {
   const sitesStores = createSitesStores();
   const signInCodes = new RecordingSignInCodeSender();
   const accounts = createAccountsAndAccessControl({
@@ -487,6 +496,7 @@ function composeArea2({ database, clock, tokens, carPresence, signInCodeSecret, 
     tokenIssuer: tokens,
     signInCodeSecret,
     clock,
+    prototypeMode,
   });
   const siteRegistry = createSiteRegistry({
     database,
@@ -496,6 +506,7 @@ function composeArea2({ database, clock, tokens, carPresence, signInCodeSecret, 
     freeSpaces: mapSources,
     prices: mapSources,
     clock,
+    prototypeMode,
   });
   const licensing = createLicensingAssignmentAttendance({
     database,
