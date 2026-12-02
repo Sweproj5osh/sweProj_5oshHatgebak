@@ -37,7 +37,7 @@ setInterval(() => {
   application.runDueJobs().catch((error: unknown) => console.error(`Scheduler tick failed: ${error instanceof Error ? error.message : String(error)}`));
 }, SCHEDULER_TICK_MILLISECONDS).unref();
 
-const server = certificate === undefined ? createHostEdgeServer(application.handle) : createHttpsServer(application.handle, certificate);
+const server = certificate === undefined ? createHostEdgeServer(application.handle) : createHttpsServer(application.handle, certificate, { localBrowsers: prototype });
 server.listen(port, () => {
   const where = edgeEndsTls ? `port ${port} behind the host edge, which ends HTTPS (ADR-31)` : `https://localhost:${port}`;
   console.log(`Street parking server listening on ${where}, storing in PostgreSQL`);

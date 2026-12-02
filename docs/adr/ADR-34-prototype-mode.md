@@ -24,6 +24,9 @@ While it is on:
 2. A committee member with no password yet signs in without one; a password that is set is still checked.
 3. Any typed text counts as the entry, exit or site code of the site the action expects (`site-codes-service.ts`).
 4. The public sign-in operations' rate limits are lifted; every other limit still counts (`rate-limits.ts`).
+5. A web page on this computer (an `http` or `https` origin on `localhost` or `127.0.0.1`, any port) may call the
+   server from its own port: the server answers the browser's `OPTIONS` question and names that origin on its answers
+   (`server.ts`), so the committee's development web page works. Any other origin gets no such answer.
 
 Everything else is unchanged. Every write still goes through the entry point with its audit entry, every permission is
 still checked, and the hash chain still verifies.
@@ -47,6 +50,8 @@ preview opens only when the server could not be reached.
   the real one.
 
 ## Consequences
+- The committee's web page also needs the browser to trust the local authority ([HTTPS](../setup/https.md),
+  "Browsers"); the simulator trusts it separately.
 - A presentation needs only `.env`, `npm start`, `npm run seed:prototype` and the simulator
   ([the app guide](../setup/mobile-app.md), "Present the prototype").
 - Anyone running a server with the switch on can sign in as any registered phone. The start-up guard keeps it off

@@ -54,6 +54,10 @@ Sign in by choosing the role, typing its phone and leaving the code (and the com
 | Inspector | `01000000003` | **Deposits**: paste the Qasr El Nil site reference, confirm the deposit. **Priority**: paste the zone reference. **Plates**: a car reference and a site reference show the plate (one audit entry). |
 | Committee | `01000000001` (the Chair) | **Sites**, **Prices** (the requests and the prices in force), **Staff** (attendants, disputes, waivers), **Reports**, **Money**, **Audit** (**Verify the chain**). |
 
+The committee also works in a browser: `npm run web --workspace @5osh-hatgebak/mobile` opens it straight to the
+committee sign-in. The browser must trust the local authority once ([HTTPS](https.md), "Browsers"); in prototype mode the
+server answers the page across origins.
+
 The simulator has no camera: every scan has a typed field beside it. A site created during the presentation needs its
 opening hours (**All day, every day**) before a driver can park there.
 

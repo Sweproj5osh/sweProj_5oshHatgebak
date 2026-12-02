@@ -111,7 +111,8 @@ Privacy (Law 151 of 2020) is a constraint, obeyed not ranked. Performance, scala
   and per address that only this kind has. Only `requestSignInCode` and `signIn` are public (F13).
 - Prototype mode (ADR-34, proposed), for development and presentations only: with `PROTOTYPE_MODE=true` any one-time
   code passes (the empty one too), a committee member with no password yet signs in without one, any typed entry, exit
-  or site code counts as the expected site's, and the sign-in rate limits are lifted. Every write is still audited and
+  or site code counts as the expected site's, the sign-in rate limits are lifted, and a web page on this computer may call
+  the server from its own port. Every write is still audited and
   every permission still checked. The server refuses the switch, and does not start, behind a host edge or with
   `NODE_ENV=production`.
 - **Measurements are not actions; decisions are.** A `telemetry` operation (a location reading) is token-checked,

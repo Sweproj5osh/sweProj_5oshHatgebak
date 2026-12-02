@@ -26,6 +26,13 @@ Then set `TLS_CERT_PATH` and `TLS_KEY_PATH` in `.env` to the full paths (`/Users
 exists, and check with `curl --cacert ~/.sayes-tls/ca.pem https://localhost:3000/audit-log` (401 without a token). A tool
 such as `mkcert` works too and installs its own local authority, which browsers then trust.
 
+Browsers: Chrome and Safari on the Mac use the macOS keychain, which must mark the authority as trusted (being in the
+keychain is not enough). Run `security add-trusted-cert -r trustRoot -k ~/Library/Keychains/login.keychain-db
+~/.sayes-tls/ca.pem` once (macOS asks for your password), quit and reopen the browser, and check that
+`https://localhost:3000/audit-log` shows `{"error":"missing token"}` with no warning. The committee's development web
+page (`npm run web --workspace @5osh-hatgebak/mobile`) runs on its own port, so the server answers it across origins only
+in prototype mode (ADR-34).
+
 Phones: trust the authority, not the server certificate. The booted iOS simulator trusts it after
 `xcrun simctl keychain booted add-root-cert ~/.sayes-tls/ca.pem` (once per simulator); simulator Safari then shows
 `{"error":"missing token"}` at `https://localhost:3000/audit-log` with no warning. The certificate names only
