@@ -241,11 +241,13 @@ export interface SitesAndAreasDependencies {
   readonly freeSpaces: FreeSpaceSource;
   readonly prices: PriceSource;
   readonly clock: Clock;
+  /** Prototype mode, development only (ADR-34): any typed entry or exit code counts as the expected site's. Absent, off. */
+  readonly prototypeMode?: boolean;
 }
 
 /** The composition root builds the registry through this one function; nothing else constructs its internals. */
 export function createSiteRegistry(dependencies: SitesAndAreasDependencies): SiteRegistry {
-  const { database, stores, authorization, siteCodeSecret, freeSpaces, prices, clock } = dependencies;
+  const { database, stores, authorization, siteCodeSecret, freeSpaces, prices, clock, prototypeMode } = dependencies;
   return new SiteRegistryService({
     database,
     places: stores.places,
@@ -253,7 +255,7 @@ export function createSiteRegistry(dependencies: SitesAndAreasDependencies): Sit
     calendar: stores.calendar,
     roadBlocks: stores.roadBlocks,
     authorization,
-    codes: new SiteCodesService(new SiteCodeSigner(siteCodeSecret)),
+    codes: new SiteCodesService(new SiteCodeSigner(siteCodeSecret), prototypeMode === true),
     freeSpaces,
     prices,
     clock,

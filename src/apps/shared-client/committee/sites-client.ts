@@ -11,6 +11,7 @@ import {
   COMMITTEE_CREATE_DISTRICT_PATH,
   COMMITTEE_CREATE_SITE_PATH,
   COMMITTEE_CREATE_ZONE_PATH,
+  COMMITTEE_OPENING_HOURS_PATH,
   COMMITTEE_SITES_PATH,
   COMMITTEE_SPECIAL_EVENT_PATH,
 } from './committee-routes';
@@ -68,6 +69,13 @@ export function createSitesClient(handle: EntryPointHandle, token: string, creat
     /** Answers the capacity the server now holds. */
     async changeCapacity(siteId: string, capacity: number, reason: string): Promise<number> {
       return requiredNumber(await writes.send(COMMITTEE_CAPACITY_CHANGE_PATH, { siteId, capacity, reason }), 'capacity');
+    },
+    /**
+     * The site's weekly hours as the committee writes them, for example "sun-thu 08:00-22:00; fri 13:00-23:00";
+     * "daily 00:00-24:00" is always open. A site with no hours declared is never open (task A9); the server parses them.
+     */
+    async setOpeningHours(siteId: string, hours: string): Promise<void> {
+      await writes.send(COMMITTEE_OPENING_HOURS_PATH, { siteId, hours }, 'PUT');
     },
     /** Answers the new event's id. */
     async declareSpecialEvent(siteId: string, kind: SpecialEventKind, from: LocalDateTime, until: LocalDateTime, reason: string): Promise<string> {

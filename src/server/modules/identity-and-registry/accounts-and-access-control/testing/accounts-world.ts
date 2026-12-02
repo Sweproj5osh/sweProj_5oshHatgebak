@@ -49,7 +49,7 @@ export interface AccountsWorld {
   readonly clock: FixedClock;
 }
 
-export function createAccountsWorld(siteLocator: SiteLocator = NO_SITES, tokenIssuer: TokenIssuer = FAKE_TOKEN_ISSUER): AccountsWorld {
+export function createAccountsWorld(siteLocator: SiteLocator = NO_SITES, tokenIssuer: TokenIssuer = FAKE_TOKEN_ISSUER, prototypeMode = false): AccountsWorld {
   const database = freshTestDatabase();
   const stores = createAccountsStores();
   const codeSender = new RecordingSignInCodeSender();
@@ -64,6 +64,7 @@ export function createAccountsWorld(siteLocator: SiteLocator = NO_SITES, tokenIs
     tokenIssuer,
     signInCodeSecret: TEST_SIGN_IN_CODE_SECRET,
     clock,
+    prototypeMode,
   });
   return { accounts, database, stores, codeSender, carPresence, clock };
 }

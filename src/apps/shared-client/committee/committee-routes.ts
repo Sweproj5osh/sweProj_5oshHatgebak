@@ -16,6 +16,7 @@ export const COMMITTEE_CREATE_ZONE_PATH = '/zones';
 export const COMMITTEE_CREATE_SITE_PATH = '/sites';
 export const COMMITTEE_CAPACITY_CHANGE_PATH = '/sites/:siteId/capacity-changes';
 export const COMMITTEE_SPECIAL_EVENT_PATH = '/sites/:siteId/special-events';
+export const COMMITTEE_OPENING_HOURS_PATH = '/sites/:siteId/opening-hours';
 export const COMMITTEE_PRICE_HISTORY_PATH = '/sites/:siteId/prices';
 export const COMMITTEE_APPROVAL_REQUESTS_PATH = '/approval-requests';
 export const COMMITTEE_APPROVE_PATH = '/approval-requests/:approvalRequestId/approval';

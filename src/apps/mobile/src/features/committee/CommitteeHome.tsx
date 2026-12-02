@@ -40,6 +40,8 @@ function SitesScreen({ client, language, focused }: { client: SitesClient; langu
   const [siteLabel, setSiteLabel] = useState('');
   const [siteOutline, setSiteOutline] = useState('');
   const [siteCapacity, setSiteCapacity] = useState('');
+  const [siteHours, setSiteHours] = useState('');
+  const [hours, setHours] = useState('');
   const [capacity, setCapacity] = useState('');
   const [capacityReason, setCapacityReason] = useState('');
   const [eventKind, setEventKind] = useState<SpecialEventKind>('closure');
@@ -57,6 +59,11 @@ function SitesScreen({ client, language, focused }: { client: SitesClient; langu
   const refused = (text: string) => setNotice({ tone: 'error', text });
   const close = () => { setOpen(undefined); setNotice(undefined); };
   const site = typeof open === 'object' ? open : undefined;
+  const ALL_DAY = 'daily 00:00-24:00';
+  const hoursHint = label('For example "daily 08:00-23:00" or "sun-thu 08:00-22:00; fri 13:00-23:00". A site with no opening hours never opens.', 'مثال: "daily 08:00-23:00" أو "sun-thu 08:00-22:00; fri 13:00-23:00". الموقف بلا مواعيد لا يفتح أبدًا.');
+  const allDay = (set: (text: string) => void) => (
+    <Button kind="quiet" compact icon="time-outline" label={label('All day, every day', 'طوال اليوم، كل يوم')} onPress={() => set(ALL_DAY)} style={{ alignSelf: 'flex-start' }} />
+  );
 
   return (
     <Page onRefresh={() => void run(refresh)}>
@@ -118,6 +125,8 @@ function SitesScreen({ client, language, focused }: { client: SitesClient; langu
         <Field multiline label={label('Outline', 'الحدود')} value={siteOutline} onChangeText={setSiteOutline} editable={!busy}
           hint={label('latitude,longitude; latitude,longitude; … three corners or more', 'خط العرض,خط الطول; خط العرض,خط الطول; … ثلاث نقاط أو أكثر')} />
         <Field label={label('Spaces', 'عدد الأماكن')} keyboardType="number-pad" value={siteCapacity} onChangeText={setSiteCapacity} editable={!busy} />
+        <Field label={label('Opening hours', 'مواعيد العمل')} value={siteHours} onChangeText={setSiteHours} editable={!busy} hint={hoursHint} />
+        {allDay(setSiteHours)}
         <Notice notice={notice} />
         <Button busy={busy} label={label('Create the site', 'أنشئ الموقف')} onPress={() => void run(async () => {
           const outline = outlineFromText(siteOutline);
@@ -126,9 +135,11 @@ function SitesScreen({ client, language, focused }: { client: SitesClient; langu
             return refused(label('Type the outline as latitude,longitude pairs and the spaces as a whole number.', 'اكتب الحدود كأزواج خط العرض,خط الطول وعدد الأماكن كرقم صحيح.'));
           }
           const siteId = await client.createSite(siteZone.trim(), siteLabel.trim(), outline, spaces);
+          if (siteHours.trim() !== '') await client.setOpeningHours(siteId, siteHours.trim());
           setSiteLabel('');
           setSiteOutline('');
           setSiteCapacity('');
+          setSiteHours('');
           setOpen(undefined);
           await refresh();
           return `${label('Site created', 'أُنشئ الموقف')}: ${siteId}`;
@@ -140,6 +151,16 @@ function SitesScreen({ client, language, focused }: { client: SitesClient; langu
           <>
             <Text variant="caption" tone="faint">{site.siteId}</Text>
             <Notice notice={notice} />
+            <Section title={label('Opening hours', 'مواعيد العمل')}>
+              <Panel>
+                <Field label={label('Weekly hours', 'المواعيد الأسبوعية')} value={hours} onChangeText={setHours} editable={!busy} hint={hoursHint} />
+                {allDay(setHours)}
+                <Button kind="secondary" icon="time-outline" disabled={busy || !hours.trim()} label={label('Set the hours', 'اضبط المواعيد')} onPress={() => void run(async () => {
+                  await client.setOpeningHours(site.siteId, hours.trim());
+                  return label('Opening hours set.', 'تم ضبط المواعيد.');
+                })} />
+              </Panel>
+            </Section>
             <Section title={label('Change the number of spaces', 'تغيير عدد الأماكن')}>
               <Panel>
                 <Field label={label('New number of spaces', 'العدد الجديد')} keyboardType="number-pad" value={capacity} onChangeText={setCapacity} editable={!busy} />

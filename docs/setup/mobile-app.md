@@ -22,6 +22,41 @@ Keep one line active and the other commented out, and switch between them at any
 
 The sign-in response supplies the role and an opaque token. The app keeps the session in memory. Sign out or reload to discard it. The server checks every protected request.
 
+## Present the prototype
+
+Prototype mode (ADR-34) runs the whole system on this computer with nothing from outside: any one-time code passes (an
+empty one too), the first Chair signs in without a password, and any typed text works as a parking or site code. It is
+for development and presentations only; a hosted server refuses it.
+
+1. In the repository's `.env` (beside `POSTGRES_URL`, `TOKEN_SECRET`, `TLS_CERT_PATH`, `TLS_KEY_PATH` and
+   `SITE_CODE_SECRET`), add:
+   ```
+   PROTOTYPE_MODE=true
+   BOOTSTRAP_CHAIR_PHONE=01000000001
+   BOOTSTRAP_CHAIR_NAME=Prototype Chair
+   ```
+2. `npm run db:migrate`, then `npm start`. The server prints `First Chair: created as …` (or `already exists`) and
+   `PROTOTYPE MODE (ADR-34): …`.
+3. In a second terminal, `npm run seed:prototype`. Through the server, as the Chair, it creates a district, a zone and
+   three downtown sites (open all day, with prices), a licensed attendant posted at Qasr El Nil St. and an inspector
+   for the zone, then prints every phone, the site and zone references and the attendant's badge code. A second run
+   changes nothing.
+4. Start the app on the simulator with `EXPO_PUBLIC_API_URL=https://localhost:3000` (see "Connect sign-in"; the
+   simulator must trust the local authority), and put the simulator next to the sites:
+   `xcrun simctl location booted set 30.0494,31.2411`.
+
+Sign in by choosing the role, typing its phone and leaving the code (and the committee's password) empty:
+
+| Role | Phone | What to show |
+|---|---|---|
+| Driver | `01000000004`, or any Egyptian mobile number | **Cars**: add a plate. **Park**: **Use my location**, tap a site, type anything as the entry code, **Open the ticket**; **End parking**, type anything, **Close the ticket**; **Pay in the app**, **Show the receipt**, rate the attendant. **More**, **Check a badge**: paste the badge code the seed printed. |
+| Attendant | `01000000002` | **Shift**: type anything as the site code, **Clock in**. **Cash**: the driver's car waiting with its plate, **Paid in cash**. **Deposits**: record the cash handed over. |
+| Inspector | `01000000003` | **Deposits**: paste the Qasr El Nil site reference, confirm the deposit. **Priority**: paste the zone reference. **Plates**: a car reference and a site reference show the plate (one audit entry). |
+| Committee | `01000000001` (the Chair) | **Sites**, **Prices** (the requests and the prices in force), **Staff** (attendants, disputes, waivers), **Reports**, **Money**, **Audit** (**Verify the chain**). |
+
+The simulator has no camera: every scan has a typed field beside it. A site created during the presentation needs its
+opening hours (**All day, every day**) before a driver can park there.
+
 ## Add a screen
 
 A React component is a function that returns elements. Start in `src/apps/mobile/src/features/<name>/` and build the screen from the design kit (`import { Page, Section, Button, … } from '../../ui'`), not from React Native's `Text` and `View` directly. Export your component and import it in `src/apps/mobile/src/registry.ts`. Add one entry with a unique key, a role, English and Arabic titles, a shorter tab name when the title is long, an Ionicons icon name, and the component. The shell shows that entry as a tab only in the matching signed-in mode. Components receive the current language, the session token and `focused` (true while the screen is on show; read the server when it turns true). Call the shared client for server data.
@@ -110,7 +145,7 @@ The committee's **Complaints and reports** screen (the **Reports** tab on a phon
 
 ### Preview the driver screens in Expo Go
 
-Start Expo normally, choose **Driver**, tap **Send code**, then leave the code blank and tap **Sign in**. For a fully offline preview, start Expo without a server address. The development build shows the driver screens with empty lists and no authenticated session, under a banner that says so. The preview cannot read or write server data: every action is refused. A development build also moves past the phone step when the server cannot be reached (for example when the simulator does not trust the local certificate), so a real sign-in needs both a trusted server and a real code.
+Start Expo without a server address, or with the server stopped, choose **Driver**, tap **Send code**, then leave the code blank and tap **Sign in**. When the phone step reached the server, an empty code goes to the server instead (prototype mode accepts it, ADR-34). The development build shows the driver screens with empty lists and no authenticated session, under a banner that says so. The preview cannot read or write server data: every action is refused. A development build also moves past the phone step when the server cannot be reached (for example when the simulator does not trust the local certificate), so a real sign-in needs a trusted server.
 
 ## Test the attendant and inspector workspaces
 

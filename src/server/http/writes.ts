@@ -7,7 +7,7 @@ import type { RequestId } from '../shared/request-id';
 import { runAudited } from './audited-execution';
 import type { HttpRequest } from './http';
 import { admitRequestId, admitWrite, rememberIfCommitted } from './intake';
-import { PUBLIC_ATTEMPTS_PER_ADDRESS, PUBLIC_ATTEMPTS_PER_KEY, TOO_MANY_ATTEMPTS } from './rate-limits';
+import { PUBLIC_ATTEMPTS_KEY_PREFIX, PUBLIC_ATTEMPTS_PER_ADDRESS, PUBLIC_ATTEMPTS_PER_KEY, TOO_MANY_ATTEMPTS } from './rate-limits';
 import { responseKeyFor, type ResponseStore } from './repeatable-writes/response-store';
 import type { UnitOfWorkResourcesFactory } from './unit-of-work-resources';
 
@@ -120,9 +120,9 @@ async function publicRateLimitVerdict(
   body: ValidBody,
   limiter: RateLimiter,
 ): Promise<RateLimitVerdict> {
-  const byAddress = await limiter.attempt(`public/address/${address}`, PUBLIC_ATTEMPTS_PER_ADDRESS);
+  const byAddress = await limiter.attempt(`${PUBLIC_ATTEMPTS_KEY_PREFIX}address/${address}`, PUBLIC_ATTEMPTS_PER_ADDRESS);
   if (byAddress === 'over limit' || operation.rateLimitKey === undefined) {
     return byAddress;
   }
-  return limiter.attempt(`public/${operation.rateLimitKey}/${String(body[operation.rateLimitKey])}`, PUBLIC_ATTEMPTS_PER_KEY);
+  return limiter.attempt(`${PUBLIC_ATTEMPTS_KEY_PREFIX}${operation.rateLimitKey}/${String(body[operation.rateLimitKey])}`, PUBLIC_ATTEMPTS_PER_KEY);
 }
