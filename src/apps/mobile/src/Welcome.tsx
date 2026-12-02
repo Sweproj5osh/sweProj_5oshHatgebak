@@ -2,7 +2,7 @@ import { Pressable, Text as NativeText, View } from 'react-native';
 import type { Mode } from './registry';
 import { Badge, fonts, labeller, List, radius, Row, space, Text, useLanguage, useTheme, type IconName } from './ui';
 
-/** The blue parking sign every Cairo driver knows, as the app's mark. */
+/** The parking sign every Cairo driver knows, in the app's green, as the app's mark. */
 export function ParkingMark({ size = 44 }: { size?: number }) {
   const theme = useTheme();
   return (
@@ -31,9 +31,9 @@ export function LanguageSwitch({ onToggle }: { onToggle: () => void }) {
 
 export const ROLES: readonly { mode: Mode; icon: IconName; title: [string, string]; detail: [string, string] }[] = [
   { mode: 'driver', icon: 'car-outline', title: ['Driver', 'سائق'], detail: ['Find a space, park and pay', 'ابحث عن مكان واركن وادفع'] },
-  { mode: 'attendant', icon: 'account-hard-hat-outline', title: ['Attendant', 'سايس'], detail: ['Run your shift and record cash', 'أدر ورديتك وسجّل النقد'] },
-  { mode: 'inspector', icon: 'shield-account-outline', title: ['Inspector', 'مفتش'], detail: ['Check deposits, flags and plates', 'راجع الإيداعات والإشارات واللوحات'] },
-  { mode: 'committee', icon: 'city-variant-outline', title: ['Committee', 'اللجنة'], detail: ['Sites, prices and approvals', 'المواقف والأسعار والموافقات'] },
+  { mode: 'attendant', icon: 'person-outline', title: ['Attendant', 'سايس'], detail: ['Run your shift and record cash', 'أدر ورديتك وسجّل النقد'] },
+  { mode: 'inspector', icon: 'shield-outline', title: ['Inspector', 'مفتش'], detail: ['Check deposits, flags and plates', 'راجع الإيداعات والإشارات واللوحات'] },
+  { mode: 'committee', icon: 'business-outline', title: ['Committee', 'اللجنة'], detail: ['Sites, prices and approvals', 'المواقف والأسعار والموافقات'] },
 ];
 
 /** The first screen asks who is signing in (ADR-18); the choice only picks the sign-in flow, the server decides the rest. */

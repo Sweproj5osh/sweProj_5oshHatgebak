@@ -7,7 +7,7 @@ folder. A pull request that changes code updates the documents that describe it.
 | Folder | What it holds |
 |---|---|
 | [rules/](rules/ARCHITECTURE_RULES.md) | The binding rules, with their reasons |
-| [architecture/](architecture/overview.md) | The overview and folder map, the modules and their owners, the controller pattern, the REST route catalogue, the fitness functions and [the scheduler and its jobs](architecture/jobs.md) |
+| [architecture/](architecture/overview.md) | The overview and folder map, the modules and their owners, the controller pattern, the REST route catalogue, the fitness functions, [the scheduler and its jobs](architecture/jobs.md) and [the app's design kit](architecture/app-design.md) |
 | [setup/](setup/database.md) | Setting up the database, HTTPS and the [mobile app and driver testing guide](setup/mobile-app.md) |
 | [adr/](adr/README.md) | The Architecture Decision Records (ADRs), one file each, with their index |
 | [team/](team/) | Open questions and test reports |

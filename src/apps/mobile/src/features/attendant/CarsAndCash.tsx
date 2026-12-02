@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { staffError, type CashList } from '@5osh-hatgebak/shared-client/staff/staff-client';
 import type { ScreenProps } from '../../registry';
-import { Badge, Button, Empty, labeller, List, Loading, money, moment, Notice, Page, Plate, Row, Section, shortRef, space, Text, useRun } from '../../ui';
+import { Badge, Button, Empty, labeller, List, Loading, money, moment, Notice, Page, Plate, Row, Section, shortRef, Text, useRun } from '../../ui';
 import { staffClient } from '../staff/staff-session';
 import { useShift } from './shift';
 
@@ -31,12 +31,12 @@ export function CarsAndCash({ token, language, focused }: ScreenProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- read again each time the screen comes into view
   }, [focused]);
 
-  if (!client) return <Page><Empty icon="lan-disconnect" title="Server address required." /></Page>;
+  if (!client) return <Page><Empty icon="cloud-offline-outline" title="Server address required." /></Page>;
   if (siteId === undefined && !busy) {
     return (
       <Page onRefresh={() => void reload()}>
         <Notice notice={notice} />
-        <Empty icon="clock-outline" title={label('Not clocked in', 'لم يتم تسجيل الحضور')} body={label('Clock in on the Shift tab to see the cars at your site.', 'سجل الحضور من تبويب الوردية لترى السيارات في موقفك.')}
+        <Empty icon="time-outline" title={label('Not clocked in', 'لم يتم تسجيل الحضور')} body={label('Clock in on the Shift tab to see the cars at your site.', 'سجل الحضور من تبويب الوردية لترى السيارات في موقفك.')}
           action={{ label: label('Check again', 'تحقق مرة أخرى'), icon: 'refresh', onPress: () => void reload() }} />
       </Page>
     );
@@ -54,7 +54,7 @@ export function CarsAndCash({ token, language, focused }: ScreenProps) {
               <List>
                 {list.awaitingCash.map(({ ticket, plate }) => (
                   <Row key={ticket.ticketId} title={<Plate plate={plate} />} trailing={<Text variant="heading">{money(ticket.fee, language)}</Text>}>
-                    <Button icon="cash-check" disabled={busy} label={label('Paid in cash', 'دُفع نقدًا')} onPress={() => void run(async () => {
+                    <Button icon="cash-outline" disabled={busy} label={label('Paid in cash', 'دُفع نقدًا')} onPress={() => void run(async () => {
                       await client.tickCash(ticket.ticketId);
                       await refreshCash(siteId);
                       await refreshShift();

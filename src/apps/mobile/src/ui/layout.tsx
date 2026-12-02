@@ -5,7 +5,7 @@ import { failureText, useLanguage } from './language';
 import { radius, space, useTheme } from './theme';
 
 /** One page of a workspace: scrolls, keeps taps while the keyboard is up, and pulls to re-read when it can. */
-export function Page({ children, onRefresh, refreshing = false }: { children: ReactNode; onRefresh?: () => void; refreshing?: boolean }) {
+export function Page({ children, onRefresh, refreshing = false }: { children: ReactNode; onRefresh?: (() => void) | undefined; refreshing?: boolean }) {
   const theme = useTheme();
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -125,9 +125,9 @@ export function Notice({ notice, onDismiss }: { notice: NoticeMessage | undefine
   const language = useLanguage();
   if (!notice) return null;
   const look = {
-    success: { background: theme.successSoft, color: theme.success, icon: 'check-circle-outline' as const },
+    success: { background: theme.successSoft, color: theme.success, icon: 'checkmark-circle-outline' as const },
     error: { background: theme.dangerSoft, color: theme.danger, icon: 'alert-circle-outline' as const },
-    info: { background: theme.accentSoft, color: theme.accentInk, icon: 'information-outline' as const },
+    info: { background: theme.accentSoft, color: theme.accentInk, icon: 'information-circle-outline' as const },
   }[notice.tone];
   return (
     <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, padding: space.md, borderRadius: radius.control, backgroundColor: look.background }}>
@@ -176,7 +176,7 @@ export function Loading({ rows = 3 }: { rows?: number }) {
 /** A figure with its name above it: money due, the gap, a count. */
 export function Stat({ label, value, tone = 'default', large = false }: { label: string; value: string; tone?: 'default' | 'danger' | 'success' | 'accent'; large?: boolean }) {
   return (
-    <View style={{ gap: 2, minWidth: 120, flexGrow: 1, flexBasis: large ? '100%' : 120 }}>
+    <View style={{ gap: 2, minWidth: 120, flexGrow: 1, flexBasis: large ? 'auto' : 120 }}>
       <Text variant="caption" tone="muted">{label}</Text>
       <Text variant={large ? 'display' : 'heading'} tone={tone}>{value}</Text>
     </View>
@@ -195,7 +195,7 @@ export function Step({ number, title, done = false, children }: { number: number
     <View style={{ gap: space.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
         <View style={{ width: 28, height: 28, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: done ? theme.success : theme.accent }}>
-          {done ? <Icon name="check" size={16} color={theme.surface} /> : <Text variant="label" tone="onAccent" style={{ textAlign: 'center' }}>{number}</Text>}
+          {done ? <Icon name="checkmark" size={16} color={theme.surface} /> : <Text variant="label" tone="onAccent" style={{ textAlign: 'center' }}>{number}</Text>}
         </View>
         <Text variant="heading" style={{ flex: 1 }}>{title}</Text>
       </View>

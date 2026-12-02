@@ -24,3 +24,12 @@ export function depositWord(state: string, language: Language): { text: string; 
   if (state === 'rejected') return { text: label('Rejected', 'مرفوض'), tone: 'danger' };
   return { text: state, tone: 'neutral' };
 }
+
+export function roadBlockWord(state: string, language: Language): { text: string; tone: PillTone } {
+  const label = labeller(language);
+  if (state === 'reported') return { text: label('Reported', 'مُبلَّغ عنه'), tone: 'warning' };
+  if (state === 'confirmed') return { text: label('Confirmed, site closed', 'مؤكد، الموقف مغلق'), tone: 'danger' };
+  if (state === 'rejected') return { text: label('Rejected', 'مرفوض'), tone: 'neutral' };
+  if (state === 'cleared') return { text: label('Cleared', 'رُفع الإغلاق'), tone: 'success' };
+  return { text: state, tone: 'neutral' };
+}

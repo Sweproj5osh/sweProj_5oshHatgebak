@@ -24,14 +24,14 @@ export function ShiftScreen({ token, language, focused }: ScreenProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- read again each time the screen comes into view
   }, [focused]);
 
-  if (!client) return <Page><Empty icon="lan-disconnect" title="Server address required." /></Page>;
+  if (!client) return <Page><Empty icon="cloud-offline-outline" title="Server address required." /></Page>;
   const onShift = siteId !== undefined;
   return (
     <Page onRefresh={() => void run(async () => { await refreshShift(); })}>
       <Notice notice={notice} onDismiss={() => setNotice(undefined)} />
       <Panel tone={onShift ? 'accent' : 'plain'}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-          <Badge icon={onShift ? 'map-marker-check-outline' : 'clock-outline'} tone={onShift ? 'accent' : 'neutral'} size={48} />
+          <Badge icon={onShift ? 'location-outline' : 'time-outline'} tone={onShift ? 'accent' : 'neutral'} size={48} />
           <View style={{ flex: 1 }}>
             <Text variant="heading">{onShift ? label('On shift', 'في الوردية') : label('Not clocked in', 'لم يتم تسجيل الحضور')}</Text>
             <Text tone="muted">{onShift ? `${label('Site', 'الموقف')} ${shortRef(siteId)}` : label('Scan the site code to start your shift.', 'امسح رمز الموقف لبدء ورديتك.')}</Text>
@@ -42,18 +42,18 @@ export function ShiftScreen({ token, language, focused }: ScreenProps) {
 
       <Section title={onShift ? label('Clock out', 'سجل الانصراف') : label('Clock in', 'سجل الحضور')} hint={onShift ? label('Scan the site code again to end the shift.', 'امسح رمز الموقف مرة أخرى لإنهاء الوردية.') : undefined}>
         <Panel>
-          <Button kind="secondary" icon="qrcode-scan" disabled={busy} label={label('Scan the site code', 'امسح رمز الموقف')} onPress={() => setCamera(true)} />
+          <Button kind="secondary" icon="qr-code-outline" disabled={busy} label={label('Scan the site code', 'امسح رمز الموقف')} onPress={() => setCamera(true)} />
           <Field label={label('Site code', 'رمز الموقف')} value={siteCode} onChangeText={setSiteCode} editable={!busy}
             hint={siteCode.trim() ? label('Code ready.', 'الرمز جاهز.') : label('Filled in by the scan, or paste it here.', 'يُملأ بالمسح، أو الصقه هنا.')} />
           {onShift ? (
-            <Button kind="danger" icon="logout" busy={busy} disabled={!siteCode.trim()} label={label('Clock out', 'سجل الانصراف')} onPress={() => void run(async () => {
+            <Button kind="danger" icon="log-out-outline" busy={busy} disabled={!siteCode.trim()} label={label('Clock out', 'سجل الانصراف')} onPress={() => void run(async () => {
               await client.clockOut(siteCode.trim());
               setSiteCode('');
               setSiteId(undefined);
               setDue(undefined);
             })} />
           ) : (
-            <Button icon="login" busy={busy} disabled={!siteCode.trim()} label={label('Clock in', 'سجل الحضور')} onPress={() => void run(async () => {
+            <Button icon="log-in-outline" busy={busy} disabled={!siteCode.trim()} label={label('Clock in', 'سجل الحضور')} onPress={() => void run(async () => {
               const bound = await client.clockIn(siteCode.trim());
               setSiteCode('');
               setSiteId(bound.siteId);
@@ -71,7 +71,7 @@ export function ShiftScreen({ token, language, focused }: ScreenProps) {
             <List>
               {due.payments.map(payment => (
                 <Row key={payment.paymentId} title={`${label('Ticket', 'تذكرة')} ${shortRef(payment.ticketId)}`}
-                  leading={<Badge icon={payment.method === 'cash' ? 'cash' : 'cellphone'} />}
+                  leading={<Badge icon={payment.method === 'cash' ? 'cash-outline' : 'phone-portrait-outline'} />}
                   trailing={<View style={{ alignItems: 'flex-end', gap: 4 }}><Text variant="label">{money(payment.amount, language)}</Text><Pill label={({ cash: label('Cash', 'نقدًا'), app: label('In the app', 'بالتطبيق'), correction: label('Correction', 'تصحيح') } as Record<string, string>)[payment.method] ?? payment.method} /></View>} />
               ))}
             </List>

@@ -24,7 +24,7 @@ import { SitePicker, useCommitteeZones, wholeNumber } from './screen-kit';
 export function PricesAndApprovals({ token, language, focused }: ScreenProps) {
   const address = serverAddress();
   const client = useMemo(() => (address ? createApprovalsClient(fetchHandle(address), token) : undefined), [address, token]);
-  return client ? <PricesScreen client={client} token={token} language={language} focused={focused} /> : <Page><Empty icon="lan-disconnect" title="Server address required." /></Page>;
+  return client ? <PricesScreen client={client} token={token} language={language} focused={focused} /> : <Page><Empty icon="cloud-offline-outline" title="Server address required." /></Page>;
 }
 
 type Part = 'requests' | 'prices' | 'unpaid';
@@ -55,11 +55,13 @@ function PricesScreen({ client, token, language, focused }: { client: ApprovalsC
     setRequests(await client.requests(shown));
   };
   const describe = (request: ApprovalLine) => {
-    if (request.kind === 'price change') return `${label('Price change', 'تغيير السعر')} · ${shortRef(request.change.siteId ?? '')}`;
+    if (request.kind === 'price change') return `${label('Price change', 'تغيير السعر')} · ${siteLabel(request.change.siteId ?? '')}`;
     if (request.kind === 'unpaid block hours') return `${label('Unpaid tickets block after', 'حظر التذاكر غير المدفوعة بعد')} ${request.change.hours} ${label('hours', 'ساعة')}`;
-    return `${request.kind} · ${label('licence', 'الرخصة')} ${shortRef(request.change.licenceId ?? '')}`;
+    const move = { 'licence suspension': label('Suspend licence', 'إيقاف الرخصة'), 'licence revocation': label('Revoke licence', 'إلغاء الرخصة'), 'licence reinstatement': label('Reinstate licence', 'إعادة الرخصة') }[request.kind];
+    return `${move} · ${shortRef(request.change.licenceId ?? '')}`;
   };
   const refused = (text: string) => setNotice({ tone: 'error', text });
+  const siteLabel = (siteId: string) => zones?.flatMap(zone => zone.sites).find(each => each.siteId === siteId)?.label ?? shortRef(siteId);
 
   useEffect(() => {
     if (focused && part === 'requests') void run(() => showRequests(state));
@@ -69,8 +71,8 @@ function PricesScreen({ client, token, language, focused }: { client: ApprovalsC
   return (
     <Page onRefresh={part === 'requests' ? () => void run(() => showRequests(state)) : undefined}>
       <Choices value={part} onChange={next => { setPart(next); setNotice(undefined); }} options={[
-        { value: 'requests', label: label('Requests', 'الطلبات'), icon: 'inbox-outline' },
-        { value: 'prices', label: label('Prices', 'الأسعار'), icon: 'tag-outline' },
+        { value: 'requests', label: label('Requests', 'الطلبات'), icon: 'file-tray-outline' },
+        { value: 'prices', label: label('Prices', 'الأسعار'), icon: 'pricetag-outline' },
         { value: 'unpaid', label: label('Unpaid tickets', 'التذاكر غير المدفوعة'), icon: 'timer-outline' },
       ]} />
       <Notice notice={notice} onDismiss={() => setNotice(undefined)} />
@@ -79,7 +81,7 @@ function PricesScreen({ client, token, language, focused }: { client: ApprovalsC
         <Section hint={label('The Chair sees every request; a member sees their own.', 'يرى الرئيس كل الطلبات؛ ويرى العضو طلباته.')}>
           <Choices disabled={busy} value={state} onChange={each => void run(() => showRequests(each))} options={APPROVAL_STATES.map(each => ({ value: each, label: stateName(each) }))} />
           {requests === undefined && busy && <Loading rows={2} />}
-          {requests?.length === 0 && <Empty icon="inbox-outline" title={label('No requests.', 'لا توجد طلبات.')} />}
+          {requests?.length === 0 && <Empty icon="file-tray-outline" title={label('No requests.', 'لا توجد طلبات.')} />}
           {requests?.map(request => (
             <Panel key={request.approvalRequestId}>
               <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.md }}>
@@ -100,7 +102,7 @@ function PricesScreen({ client, token, language, focused }: { client: ApprovalsC
               )}
               {request.state === 'pending' && (
                 <>
-                  <Button icon="check" disabled={busy} label={label('Approve', 'موافقة')} onPress={() => void run(async () => {
+                  <Button icon="checkmark" disabled={busy} label={label('Approve', 'موافقة')} onPress={() => void run(async () => {
                     await client.approve(request.approvalRequestId);
                     await showRequests(state);
                     return label('Approved and applied.', 'تمت الموافقة والتطبيق.');
@@ -124,7 +126,7 @@ function PricesScreen({ client, token, language, focused }: { client: ApprovalsC
           <Section title={label('Price history', 'سجل الأسعار')}>
             <Panel>
               <SitePicker zones={zones} value={historySite} onChange={setHistorySite} editable={!busy} />
-              <Button kind="secondary" icon="history" disabled={busy} label={label('Show the prices', 'اعرض الأسعار')} onPress={() => void run(async () => setHistory(await client.priceHistory(historySite.trim())))} />
+              <Button kind="secondary" icon="reader-outline" disabled={busy} label={label('Show the prices', 'اعرض الأسعار')} onPress={() => void run(async () => setHistory(await client.priceHistory(historySite.trim())))} />
             </Panel>
             {history && (
               <>

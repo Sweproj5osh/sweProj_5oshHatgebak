@@ -7,9 +7,9 @@ npm ci
 npm start --workspace @5osh-hatgebak/mobile
 ```
 
-Scan the terminal code with a compatible Expo Go app on the same wireless network, or press **a** with an Android emulator running. Leave the terminal open. Edit the heading in `src/apps/mobile/src/App.tsx` and save to see the change on the device. Press **Ctrl+C** in the terminal to stop.
+Scan the terminal code with a compatible Expo Go app on the same wireless network, or press **a** with an Android emulator running. Leave the terminal open. Edit the heading in `src/apps/mobile/src/Welcome.tsx` and save to see the change on the device. Press **Ctrl+C** in the terminal to stop. A development build made before ADR-33 must be rebuilt once (`npx expo run:ios` or `npx expo run:android`), because the safe-area package is a native module; Expo Go already contains it.
 
-Choose a role, switch to العربية and return to the picker. The switch changes both the labels and the layout direction within the running app. For the committee browser shell, run `npm run web --workspace @5osh-hatgebak/mobile`. The browser opens directly to Committee. Dashboard features belong to the dashboard team.
+Choose a role, switch to العربية and return to the picker. The switch changes both the labels and the layout direction within the running app. The app follows the phone's light or dark setting. Its look, the kit every screen builds from and the patterns the screens follow are in [the app's design kit](../architecture/app-design.md). For the committee browser shell, run `npm run web --workspace @5osh-hatgebak/mobile`. The browser opens directly to Committee. Dashboard features belong to the dashboard team.
 
 ## Connect sign-in
 
@@ -24,7 +24,7 @@ The sign-in response supplies the role and an opaque token. The app keeps the se
 
 ## Add a screen
 
-A React component is a function that returns elements such as React Native's `Text` and `View`. Start in `src/apps/mobile/src/features/<name>/`. Export your component and import it in `src/apps/mobile/src/registry.ts`. Add one entry with a unique key, a role, English and Arabic titles, and the component. The shell lists that entry only in the matching signed-in mode. Components receive the current language and session token. Call the shared client for server data.
+A React component is a function that returns elements. Start in `src/apps/mobile/src/features/<name>/` and build the screen from the design kit (`import { Page, Section, Button, … } from '../../ui'`), not from React Native's `Text` and `View` directly. Export your component and import it in `src/apps/mobile/src/registry.ts`. Add one entry with a unique key, a role, English and Arabic titles, a shorter tab name when the title is long, an Ionicons icon name, and the component. The shell shows that entry as a tab only in the matching signed-in mode. Components receive the current language, the session token and `focused` (true while the screen is on show; read the server when it turns true). Call the shared client for server data.
 
 ## Check the project
 
@@ -33,13 +33,13 @@ Run `npm run typecheck` from the repository root. Run `npm run bundle --workspac
 ## Test the driver workspace
 
 1. Run `npm ci`, then start Expo with `EXPO_PUBLIC_API_URL` set to the reachable, trusted HTTPS origin. Connect a test backend with a driver sign-in code, a seeded site, its signed parking codes and a published price. The default server stores one-time codes in a recording adapter and does not send text messages. Use a test deployment or harness that gives you the code.
-2. Sign in as a driver. Under **Saved cars**, save a test plate such as `ABC 123`, or an Egyptian plate from the keypad such as `ب ج د ١٢٣`, and confirm the server's normalized value appears (`ABC123`, `بجد123`: Eastern Arabic digits become Western, every alef is bare).
-3. Under **Nearby parking**, grant foreground location or enter the seeded site's coordinates. Expect numbered pins and a matching list with availability and price where the server supplies them. Results refresh every 15 seconds while the screen is open.
-4. Choose a site and saved car under **Tickets**. Scan its entry code or paste the signed text, then open the ticket. Select the open ticket, enter the exit code and close it. Check that history shows the closed ticket and that its receipt shows the plate, fee and server times. On a disposable test account, retry with the same inputs after a dropped connection.
-5. Under **Tickets**, select the closed ticket: once it is paid, tap one of the five star buttons to rate the attendant (one rating per paid ticket; a second tap is refused by the server). Type what happened under **Report misconduct**, take a photo with the camera, and **Send the report**: it lands with the committee member of the site's district, text and photo kept on the server only.
+2. Sign in as a driver. Under **Cars**, tap **Add a car** and save a test plate such as `ABC 123`, or an Egyptian plate from the keypad such as `ب ج د ١٢٣`, and confirm the server's normalized value appears on the drawn plate (`ABC123`, `بجد123`: Eastern Arabic digits become Western, every alef is bare; an Arabic plate draws its digits in the Eastern form).
+3. Under **Park**, **Parking near you**: tap **Use my location** or enter the seeded site's coordinates. Expect numbered pins in the colour of their free-space band and a matching list with availability and the first-hour price where the server supplies them. Results refresh every 15 seconds while the Park tab is on show.
+4. Under **Park**, tap **Scan the entry code** (or a site in the list, or **Type the code instead**), choose the car and tap **Open the ticket**. The stay appears under **Parked now**; tap **End parking**, scan or paste the exit code and **Close the ticket**. The fee, **Pay in the app** and **Show the receipt** follow at once; the receipt shows the plate, fee and server times. **Tickets** lists every ticket, open ones first. On a disposable test account, retry with the same inputs after a dropped connection.
+5. Under **Tickets**, select the closed ticket: once it is paid, tap one of the five stars to rate the attendant (one rating per paid ticket; a second tap is refused by the server). Type what happened under **Report misconduct**, tap **Add a photo**, and **Send the report**: it lands with the committee member of the site's district, text and photo kept on the server only.
 6. Under **Alerts**, expect one line when the ticket closed and one when it was paid. The server's outbox job sends them within a minute of the action (`npm start`), or at once in a test through `application.outboxDelivery.run()`.
-7. Under **Check a badge**, scan the QR code of an attendant's badge or paste its text. Expect the licence state, the name and the site; a badge nobody signed answers "forged". The committee prints a badge's text from `GET /attendants/:attendantId/badge-code`.
-8. Switch to Arabic and check the layout direction. In **Privacy**, use a disposable account reference if testing the confirmation and erasure flow.
+7. Under **More**, **Check a badge**: scan the QR code of an attendant's badge or paste its text. Expect the licence state, the name and the site; a badge nobody signed answers "forged". The committee prints a badge's text from `GET /attendants/:attendantId/badge-code`.
+8. Switch to Arabic and check the layout direction. In **More**, **Privacy**, use a disposable account reference if testing the confirmation and erasure flow.
 
 The payment button uses the existing simulated payment contract. Device camera and location checks should be run on a physical phone. Without a connection every button answers "No connection. Nothing was sent; check the signal and try again." and keeps nothing on the device (task D6, ADR-09).
 
@@ -55,32 +55,34 @@ tested in process against the composed application (`committee-client.test.ts`, 
 
 1. Sign in as a committee member or the Chair and open **Money check**. Leave the month blank for the current Cairo
    month or type `YYYY-MM`; a member leaves the district blank (their own), the Chair may name one or leave it blank for
-   all. Expect every district with its totals and its sites ranked by the cash gap; **Drill down** shows a site's closed
-   tickets and deposits. **Audit log** lists the entries the server lets this person see; **Verify the chain** asks the
-   server whether the hash chain is intact.
-2. Sign in as an inspector and open **Priority list**. Type the zone reference and **Show the flags**: attendants away
-   from their site, scans far from the site, licences about to expire, newest first. Under **Plate look-up**, a car
+   all. The screen reads the current month when it first opens. Expect the cash gap first, then every district with its
+   totals and its sites ranked by the cash gap; tap a site for its closed tickets and deposits. The **Audit log** tab
+   lists the entries the server lets this person see; **Verify the chain** asks the server whether the hash chain is
+   intact.
+2. Sign in as an inspector and open **Priority**. Type the zone reference and **Show the flags**: attendants away
+   from their site, scans far from the site, licences about to expire, newest first. Under **Plates**, a car
    reference and a site reference show the plate; every look-up leaves one audit entry naming the inspector.
 3. Switch the phone to airplane mode and tap any button: the screen says "No connection. Nothing was sent; check the
    signal and try again." and keeps nothing on the device (ADR-09).
 
 ## Test the committee's sites, prices and approvals, attendants and tickets
 
-The committee's **Committee** (sites), **Prices & approvals** and **Attendants & tickets** screens are Karim's slice of
+The committee's **Sites**, **Prices and approvals** and **Attendants and tickets** screens are Karim's slice of
 the team work plan (screens 9 to 11). Their data layers are `sites-client.ts`, `approvals-client.ts` and
 `attendants-client.ts` in `src/apps/shared-client/committee/`, each tested in process against the composed application;
 their writes keep one request id per input until the server answers (`kept-writes.ts`, Rule H). The screens share
-`src/apps/mobile/src/features/committee/screen-kit.tsx`. They show and collect only; the server decides (Rule A).
+`src/apps/mobile/src/features/committee/screen-kit.tsx` (whole-number parsing and the site picker). They show and collect
+only; the server decides (Rule A).
 
-1. **Committee:** **Show my sites** lists zones with their sites (a member's own district, the Chair everything). The
-   forms create a district (the Chair), a zone or a site (the outline typed as `latitude,longitude; …`, three corners
-   or more), change a site's spaces with a reason, and declare a closure or a free period in Cairo time
-   (`YYYY-MM-DD HH:MM`).
-2. **Prices & approvals:** a site's price history and the price in force now; **Send the request** for new prices
+1. **Sites:** the zones with their sites, read when the tab first opens (a member's own district, the Chair
+   everything). **New district** (the Chair), **New zone** and **New site** open their forms; tap a site to change its spaces with a reason, or to declare a closure or a free period in Cairo time (`YYYY-MM-DD HH:MM`). A new
+   site's outline is typed as `latitude,longitude; …`, three corners or more.
+2. **Prices and approvals:** **Requests** opens on the waiting requests; **Prices** shows a site's price history and the
+   price in force now (pick the site by its street name or type its reference); **Send the request** for new prices
    (whole pounds, with a reason; the Chair's own request is approved and in force at once); the requests by state,
    where the Chair taps **Approve** (the price applies at that moment) or **Reject** with a reason, and a member sees
    their own requests and the Chair's reasons.
-3. **Attendants & tickets:** **Show the attendants** (names are a logged read) with their site and licence state, and a
+3. **Attendants and tickets:** **Disputes** opens on the waiting disputes; **Show the attendants** (names are a logged read) with their site and licence state, and a
    request to suspend, revoke or reinstate with a reason; the licences about to expire in a district; **Waive it** for an
    unpaid or disputed ticket with a reason; the drivers' disputes, decided by **Waive** or **Uphold** with a reason; and,
    for the Chair, the members who waived more than 7 tickets in a month, with every reason (ADR-30).
@@ -90,7 +92,7 @@ team question); until then the screens are checked by the client tests and `npm 
 
 ## Test the committee's complaints and reports
 
-The committee's **Complaints & reports** screen is Marcelino's slice of the team work plan (ADR-32). Its data layer is
+The committee's **Complaints and reports** screen (the **Reports** tab on a phone) is Marcelino's slice of the team work plan (ADR-32). Its data layer is
 `src/apps/shared-client/committee/reports-client.ts`, tested in process against the composed application
 (`reports-client.test.ts`); the server side is tested in `src/server/modules/messages-and-complaints/staff-side.test.ts`.
 
@@ -98,17 +100,17 @@ The committee's **Complaints & reports** screen is Marcelino's slice of the team
    and drivers' misconduct reports. A member gives a case to an inspector or a member of its place (**Assign**), passes
    it to the Chair with a reason, or decides it (**Uphold** or **Dismiss**, with a reason). **Decided** lists the closed
    ones. A member cannot decide a complaint filed by a member: it goes to the Chair.
-2. **Reports of a place**: type a site, a zone or a district. **Show road blocks** lists the reports; a confirmed one is
-   cleared here with a reason. **Show inspection reports** and **Show mismatch reports** list the inspectors' reports.
+2. **Reports of a place**: type a site, a zone or a district. **Road blocks** lists the reports; a confirmed one is
+   cleared here with a reason. **Inspection reports** and **Mismatch reports** list the inspectors' reports.
    **Show refused scans** gives one Cairo day (today when blank): per site, the driver scans the server refused, by
    refusal.
-3. **Sites drivers chose most**: a member types their district above; the Chair may leave it blank for every site.
+3. **Most chosen sites**: a member types their district; the Chair may leave it blank for every site.
    The month is `YYYY-MM` (this month when blank). Visits are the tickets closed in that Cairo month.
-4. **An attendant's rating**: the mean of the drivers' stars over the attendant's shifts, or "No ratings yet".
+4. **Attendant rating**: the mean of the drivers' stars over the attendant's shifts, or "No ratings yet".
 
 ### Preview the driver screens in Expo Go
 
-Start Expo normally, choose **Driver**, tap **Send code**, then leave the code blank and tap **Sign in**. For a fully offline preview, start Expo without a server address. The development build shows the driver screens with empty lists and no authenticated session. The preview cannot read or write server data.
+Start Expo normally, choose **Driver**, tap **Send code**, then leave the code blank and tap **Sign in**. For a fully offline preview, start Expo without a server address. The development build shows the driver screens with empty lists and no authenticated session, under a banner that says so. The preview cannot read or write server data: every action is refused. A development build also moves past the phone step when the server cannot be reached (for example when the simulator does not trust the local certificate), so a real sign-in needs both a trusted server and a real code.
 
 ## Test the attendant and inspector workspaces
 
@@ -118,16 +120,16 @@ the staff reports included (ADR-32).
 
 1. Start the HTTPS server with a seeded district, zone and site, an attendant assigned and licensed at the site, and an
    inspector posted to the site's zone (the licensing module's tests show the calls). Sign in as the attendant.
-2. **My shift**: scan the site's entry code or paste it, then **Clock in**. The screen shows the site the server bound
+2. **Shift**: **Scan the site code** or paste it, then **Clock in**. The screen shows the site the server bound
    the session to and the cash due today, both from the server. **Clock out** needs the site's exit code.
-3. **Cars and cash**: open a ticket and close it as a driver on another phone, or with the demo scripts. The closed,
+3. **Cash**: open a ticket and close it as a driver on another phone, or with the demo scripts. The closed,
    unpaid ticket appears under **Waiting to pay cash** with its plate; tap **Paid in cash** once. The ticket leaves the
-   list and the cash due on **My shift** grows by its fee. A second tap on the same ticket is refused by the server.
-4. **Assisted ticket**: type a plate and tap **Find the car**, scan the entry code, **Open assisted ticket**; later paste
+   list and the cash due on **Shift** grows by its fee. A second tap on the same ticket is refused by the server.
+4. **Assist**: type a plate and tap **Find the car**, scan the entry code, **Open assisted ticket**; later paste
    the ticket reference, scan the exit code, **Close assisted ticket**. The fee shown is the server's.
-5. **Deposits**: type the whole-pound amount handed over and tap **Record deposit**. The receipt number and text come
-   back from the server; tap an earlier deposit to show its receipt again.
-6. Sign in as the inspector. Under **Cash deposits**, type the site reference and **Show deposits**; confirm one in a
+5. **Deposits**: type the whole-pound amount handed over and tap **Record deposit**. Tap a deposit under **My deposits**
+   to show the receipt number and text the server issued.
+6. Sign in as the inspector. Under **Deposits**, type the site reference and **Show deposits**; confirm one in a
    tap, reject another with a reason. An inspector of another zone is refused by the server.
 7. Airplane mode after any tap: the screen says the connection was lost and nothing was saved on the phone; the retry
    carries the same request id, so the server changes once.

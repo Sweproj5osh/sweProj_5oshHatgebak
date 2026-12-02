@@ -1,10 +1,11 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, Text as NativeText, TextInput, View, type KeyboardTypeOptions, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { useLanguage } from './language';
 import { fonts, radius, space, type, useTheme, type Palette } from './theme';
 
-export type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
+/** Ionicons, plus the parking sign the icon set lacks, drawn here as the app's own mark. */
+export type IconName = ComponentProps<typeof Ionicons>['name'] | 'parking' | 'parking-filled';
 type Tone = 'default' | 'muted' | 'faint' | 'accent' | 'success' | 'warning' | 'danger' | 'onAccent';
 
 const toneColor = (theme: Palette, tone: Tone) =>
@@ -12,13 +13,14 @@ const toneColor = (theme: Palette, tone: Tone) =>
 
 /**
  * All text in the app. The layout direction flips with the language, but iOS aligns "natural" text by the system
- * language, so the side is set here explicitly.
+ * language, so the side is set here explicitly. The reading order inside a string is left to the text itself, so an
+ * English street name keeps its full stop at its end on an Arabic screen.
  */
 export function Text({ variant = 'body', tone = 'default', style, children, ...rest }: ComponentProps<typeof NativeText> & { variant?: keyof typeof type; tone?: Tone }) {
   const theme = useTheme();
   const arabic = useLanguage() === 'ar';
   return (
-    <NativeText {...rest} style={[type[variant], { color: toneColor(theme, tone), textAlign: arabic ? 'right' : 'left', writingDirection: arabic ? 'rtl' : 'ltr' }, style]}>
+    <NativeText {...rest} style={[type[variant], { color: toneColor(theme, tone), textAlign: arabic ? 'right' : 'left' }, style]}>
       {children}
     </NativeText>
   );
@@ -26,14 +28,23 @@ export function Text({ variant = 'body', tone = 'default', style, children, ...r
 
 export function Icon({ name, size = 22, color }: { name: IconName; size?: number; color?: string | undefined }) {
   const theme = useTheme();
-  return <MaterialCommunityIcons name={name} size={size} color={color ?? theme.ink} />;
+  const tint = color ?? theme.ink;
+  if (name !== 'parking' && name !== 'parking-filled') return <Ionicons name={name} size={size} color={tint} />;
+  const solid = name === 'parking-filled';
+  return (
+    <View aria-hidden style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size * 0.84, height: size * 0.84, borderRadius: size * 0.22, borderWidth: solid ? 0 : Math.max(1.5, size * 0.08), borderColor: tint, backgroundColor: solid ? tint : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+        <NativeText style={{ fontFamily: fonts.bold, fontSize: size * 0.54, lineHeight: size * 0.7, color: solid ? theme.surface : tint }}>P</NativeText>
+      </View>
+    </View>
+  );
 }
 
 /** A chevron that points the way the reading goes. */
 export function Forward({ color }: { color?: string }) {
   const arabic = useLanguage() === 'ar';
   const theme = useTheme();
-  return <Icon name={arabic ? 'chevron-left' : 'chevron-right'} color={color ?? theme.inkFaint} />;
+  return <Icon name={arabic ? 'chevron-back' : 'chevron-forward'} color={color ?? theme.inkFaint} />;
 }
 
 type ButtonKind = 'primary' | 'secondary' | 'quiet' | 'danger';
@@ -113,6 +124,7 @@ export function Field({ label, value, onChangeText, hint, error, editable = true
     minHeight: multiline ? 104 : large ? 60 : 50,
     textAlign: arabic ? 'right' : 'left',
     textAlignVertical: multiline ? 'top' : 'center',
+    outlineWidth: 0,
   };
   return (
     <View style={{ gap: space.xs }}>

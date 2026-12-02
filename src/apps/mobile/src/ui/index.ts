@@ -1,4 +1,4 @@
-/** The app's design kit (ADR-32): every screen builds from these, so the look and the language stay in one place. */
+/** The app's design kit (ADR-33): every screen builds from these, so the look and the language stay in one place. */
 export { useRun } from './actions';
 export { CameraSheet, type Capture } from './Camera';
 export { Button, Choices, Field, Forward, Icon, IconButton, Pill, Text, type IconName, type PillTone } from './controls';

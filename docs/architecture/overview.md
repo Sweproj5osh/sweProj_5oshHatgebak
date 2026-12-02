@@ -21,7 +21,7 @@
 | `src/server/modules/messages-and-complaints/` | Area 5: notifications, photo evidence, misconduct reports, ratings, and the staff side: complaints, inspections, road blocks, mismatch reports (ADR-29, ADR-32) | Mahi (Teammate D); built per the work plan (ADR-27) |
 | `src/apps/shared-client/` | The HTTP client library the apps and the server-side tests share (`committee/` and `inspector/` are Zeyad's slice) | Mahi (Teammate D) |
 | `src/apps/test-support/` | Test-only client fakes | Mahi (Teammate D) |
-| `src/apps/mobile/` | The one Expo app for every role (`docs/setup/mobile-app.md`) | Mahi (Teammate D) |
+| `src/apps/mobile/` | The one Expo app for every role (`docs/setup/mobile-app.md`); its screens build from the design kit in `src/ui/` ([the app's design kit](app-design.md)) | Mahi (Teammate D) |
 | `src/fitness/` | The static fitness functions and their planted violations | The team |
 | `db/migrations/` | PostgreSQL migrations | The team (and each owner for their tables) |
 | `demo/` | The demo scripts (`docs/demo/DEMO.md`) | Teammate A |

@@ -1,10 +1,9 @@
-import {
-  IBMPlexSansArabic_400Regular,
-  IBMPlexSansArabic_500Medium,
-  IBMPlexSansArabic_600SemiBold,
-  IBMPlexSansArabic_700Bold,
-  useFonts,
-} from '@expo-google-fonts/ibm-plex-sans-arabic';
+// One file per weight, so only the four weights the app uses are bundled.
+import { IBMPlexSansArabic_400Regular } from '@expo-google-fonts/ibm-plex-sans-arabic/400Regular';
+import { IBMPlexSansArabic_500Medium } from '@expo-google-fonts/ibm-plex-sans-arabic/500Medium';
+import { IBMPlexSansArabic_600SemiBold } from '@expo-google-fonts/ibm-plex-sans-arabic/600SemiBold';
+import { IBMPlexSansArabic_700Bold } from '@expo-google-fonts/ibm-plex-sans-arabic/700Bold';
+import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { BackHandler, Platform, ScrollView, View } from 'react-native';
@@ -67,7 +66,7 @@ function Shell() {
               ) : (
                 <>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                    {web ? <View /> : <Button kind="quiet" compact icon={language === 'ar' ? 'arrow-right' : 'arrow-left'} label={label('Back', 'رجوع')} onPress={reset} />}
+                    {web ? <View /> : <Button kind="quiet" compact icon={language === 'ar' ? 'arrow-forward' : 'arrow-back'} label={label('Back', 'رجوع')} onPress={reset} />}
                     <LanguageSwitch onToggle={toggleLanguage} />
                   </View>
                   {httpsAddress || canPreview ? (

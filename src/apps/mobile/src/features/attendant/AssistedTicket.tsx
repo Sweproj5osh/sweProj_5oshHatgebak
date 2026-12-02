@@ -27,7 +27,7 @@ export function AssistedTicket({ token, language, focused }: ScreenProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- read again each time the screen comes into view
   }, [focused]);
 
-  if (!client) return <Page><Empty icon="lan-disconnect" title="Server address required." /></Page>;
+  if (!client) return <Page><Empty icon="cloud-offline-outline" title="Server address required." /></Page>;
   return (
     <Page>
       <Text tone="muted">{label('For a driver without a phone: the plate, then the entry code.', 'لسائق بدون هاتف: اللوحة ثم رمز الدخول.')}</Text>
@@ -43,16 +43,16 @@ export function AssistedTicket({ token, language, focused }: ScreenProps) {
         <Panel>
           <Field label={label('Plate in Latin letters and digits', 'اللوحة بالحروف اللاتينية والأرقام')} autoCapitalize="characters" value={plate} editable={!busy}
             onChangeText={setPlate} />
-          {walkIn && <Pill tone="success" icon="check" label={`${label('Car reference', 'معرف السيارة')} ${shortRef(walkIn.carRef)}`} />}
-          <Button kind="secondary" icon="magnify" disabled={busy || !plate.trim()} label={label('Find the car', 'ابحث عن السيارة')} onPress={() => void run(async () => setWalkIn(await client.walkInCar(plate.trim())))} />
+          {walkIn && <Pill tone="success" icon="checkmark" label={`${label('Car reference', 'معرف السيارة')} ${shortRef(walkIn.carRef)}`} />}
+          <Button kind="secondary" icon="search-outline" disabled={busy || !plate.trim()} label={label('Find the car', 'ابحث عن السيارة')} onPress={() => void run(async () => setWalkIn(await client.walkInCar(plate.trim())))} />
         </Panel>
       </Step>
 
       <Step number={2} title={label('Open the ticket', 'افتح التذكرة')} done={assistedTicketId !== ''}>
         <Panel>
-          <Button kind="secondary" icon="qrcode-scan" disabled={busy} label={label('Scan the entry code', 'امسح رمز الدخول')} onPress={() => setCamera('entry')} />
+          <Button kind="secondary" icon="qr-code-outline" disabled={busy} label={label('Scan the entry code', 'امسح رمز الدخول')} onPress={() => setCamera('entry')} />
           <Field label={label('Entry code', 'رمز الدخول')} value={entryCode} onChangeText={setEntryCode} editable={!busy} />
-          <Button icon="ticket-confirmation-outline" busy={busy} disabled={siteId === undefined || walkIn === undefined || !entryCode.trim()} label={label('Open assisted ticket', 'افتح تذكرة بمساعدة')} onPress={() => void run(async () => {
+          <Button icon="hand-left-outline" busy={busy} disabled={siteId === undefined || walkIn === undefined || !entryCode.trim()} label={label('Open assisted ticket', 'افتح تذكرة بمساعدة')} onPress={() => void run(async () => {
             if (siteId === undefined || walkIn === undefined) return;
             const ticket = await client.openAssistedTicket({ siteId, carRef: walkIn.carRef, driverRef: walkIn.driverRef, entryCode: entryCode.trim(), photoId: '' });
             setAssistedTicketId(ticket.ticketId);
@@ -66,9 +66,9 @@ export function AssistedTicket({ token, language, focused }: ScreenProps) {
       <Step number={3} title={label('Close it when the car leaves', 'أغلقها عند مغادرة السيارة')}>
         <Panel>
           <Field label={label('Ticket to close', 'التذكرة المطلوب إغلاقها')} value={assistedTicketId} onChangeText={setAssistedTicketId} editable={!busy} />
-          <Button kind="secondary" icon="qrcode-scan" disabled={busy} label={label('Scan the exit code', 'امسح رمز الخروج')} onPress={() => setCamera('exit')} />
+          <Button kind="secondary" icon="qr-code-outline" disabled={busy} label={label('Scan the exit code', 'امسح رمز الخروج')} onPress={() => setCamera('exit')} />
           <Field label={label('Exit code', 'رمز الخروج')} value={exitCode} onChangeText={setExitCode} editable={!busy} />
-          <Button icon="check" busy={busy} disabled={walkIn === undefined || !assistedTicketId.trim() || !exitCode.trim()} label={label('Close assisted ticket', 'أغلق التذكرة')} onPress={() => void run(async () => {
+          <Button icon="checkmark" busy={busy} disabled={walkIn === undefined || !assistedTicketId.trim() || !exitCode.trim()} label={label('Close assisted ticket', 'أغلق التذكرة')} onPress={() => void run(async () => {
             if (walkIn === undefined) return;
             const closed = await client.closeAssistedTicket({ ticketId: assistedTicketId.trim(), carRef: walkIn.carRef, exitCode: exitCode.trim(), photoId: '' });
             setExitCode('');

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { driverError, type DriverClient } from '@5osh-hatgebak/shared-client/driver/driver-client';
 import type { ScreenProps } from '../../registry';
-import { Button, Empty, Field, labeller, List, Loading, Notice, Page, Plate, Row, Section, Sheet, space, Text, useLanguage, useRun } from '../../ui';
+import { Button, Empty, Field, labeller, List, Loading, Notice, Page, Plate, Row, Section, Sheet, Text, useLanguage, useRun } from '../../ui';
 import { driverClient } from './driver-session';
 import { PlateKeypad } from './PlateKeypad';
 
@@ -20,17 +20,17 @@ export function CarsScreen({ token, language, focused }: ScreenProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- read again each time the screen comes into view
   }, [focused]);
 
-  if (!client) return <Page><Empty icon="lan-disconnect" title="Server address required." /></Page>;
+  if (!client) return <Page><Empty icon="cloud-offline-outline" title="Server address required." /></Page>;
   return (
     <Page onRefresh={() => void run(async () => setCars(await client.cars()))}>
       <Notice notice={notice} onDismiss={() => setNotice(undefined)} />
       {cars === undefined && busy && <Loading rows={2} />}
       {cars?.length === 0 && (
         <Empty icon="car-outline" title={label('No cars yet', 'لا توجد سيارات بعد')} body={label('Add your plate once and choose it each time you park.', 'أضف لوحتك مرة واحدة واخترها كلما ركنت.')}
-          action={{ label: label('Add a car', 'أضف سيارة'), icon: 'plus', onPress: () => setAdding(true) }} />
+          action={{ label: label('Add a car', 'أضف سيارة'), icon: 'add', onPress: () => setAdding(true) }} />
       )}
       {cars && cars.length > 0 && (
-        <Section title={label('Saved plates', 'اللوحات المحفوظة')} action={<Button kind="quiet" compact icon="plus" label={label('Add a car', 'أضف سيارة')} onPress={() => setAdding(true)} />}>
+        <Section title={label('Saved plates', 'اللوحات المحفوظة')} action={<Button kind="quiet" compact icon="add" label={label('Add a car', 'أضف سيارة')} onPress={() => setAdding(true)} />}>
           <List>
             {cars.map(car => <Row key={car.carRef} title={<Plate plate={car.plate} />} />)}
           </List>
@@ -57,7 +57,7 @@ export function AddCar({ client, visible, onClose, onSaved }: { client: DriverCl
       <Field label={label('Plate (Egyptian in Arabic, or Latin letters and digits)', 'اللوحة (مصرية بالعربية، أو حروف لاتينية وأرقام)')} autoCapitalize="characters" value={plate} onChangeText={setPlate} editable={!busy} />
       <PlateKeypad disabled={busy} onKey={text => setPlate(current => current + text)} onBackspace={() => setPlate(current => current.slice(0, -1))} />
       <Notice notice={notice} />
-      <Button icon="content-save-outline" busy={busy} disabled={!plate.trim()} label={label('Save the car', 'احفظ السيارة')} onPress={() => void run(async () => {
+      <Button icon="save-outline" busy={busy} disabled={!plate.trim()} label={label('Save the car', 'احفظ السيارة')} onPress={() => void run(async () => {
         await client.saveCar(plate.trim());
         setPlate('');
         await onSaved();

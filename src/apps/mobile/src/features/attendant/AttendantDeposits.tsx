@@ -25,7 +25,7 @@ export function AttendantDeposits({ token, language, focused }: ScreenProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- read again each time the screen comes into view
   }, [focused]);
 
-  if (!client) return <Page><Empty icon="lan-disconnect" title="Server address required." /></Page>;
+  if (!client) return <Page><Empty icon="cloud-offline-outline" title="Server address required." /></Page>;
   return (
     <Page onRefresh={() => void run(async () => { await refreshShift(); setDeposits(await client.ownDeposits()); })}>
       <Notice notice={notice} onDismiss={() => setNotice(undefined)} />
@@ -33,7 +33,7 @@ export function AttendantDeposits({ token, language, focused }: ScreenProps) {
         <Panel>
           <Field label={label('Amount handed over, in whole pounds', 'المبلغ المسلم بالجنيه')} keyboardType="number-pad" value={amount} onChangeText={setAmount} editable={!busy}
             error={amount.trim() !== '' && !whole(amount) ? label('Whole pounds only, digits 0 to 9.', 'جنيهات كاملة فقط، بالأرقام.') : undefined} />
-          <Button icon="bank-outline" busy={busy} disabled={siteId === undefined || !whole(amount)} label={label('Record deposit', 'سجل الإيداع')} onPress={() => void run(async () => {
+          <Button icon="wallet-outline" busy={busy} disabled={siteId === undefined || !whole(amount)} label={label('Record deposit', 'سجل الإيداع')} onPress={() => void run(async () => {
             const recorded = await client.recordDeposit(Number(amount.trim()));
             setAmount('');
             setReceipt(recorded);
@@ -50,7 +50,7 @@ export function AttendantDeposits({ token, language, focused }: ScreenProps) {
             {deposits.map(deposit => {
               const state = depositWord(deposit.state, language);
               return (
-                <Row key={deposit.depositId} disabled={busy} leading={<Badge icon="receipt-text-outline" />} title={deposit.receiptNumber} subtitle={deposit.shiftDay}
+                <Row key={deposit.depositId} disabled={busy} leading={<Badge icon="receipt-outline" />} title={deposit.receiptNumber} subtitle={deposit.shiftDay}
                   trailing={<View style={{ alignItems: 'flex-end', gap: 4 }}><Text variant="label">{money(deposit.amount, language)}</Text><Pill label={state.text} tone={state.tone} /></View>}
                   onPress={() => setReceipt(deposit)} />
               );

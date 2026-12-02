@@ -16,7 +16,7 @@ type Answer<Method extends keyof DriverClient> = Awaited<ReturnType<DriverClient
 
 export function ParkScreen({ token, language, focused }: ScreenProps) {
   const client = driverClient(token);
-  return client ? <Park client={client} language={language} focused={focused} /> : <Page><Empty icon="lan-disconnect" title="Server address required." /></Page>;
+  return client ? <Park client={client} language={language} focused={focused} /> : <Page><Empty icon="cloud-offline-outline" title="Server address required." /></Page>;
 }
 
 /**
@@ -118,7 +118,7 @@ function Park({ client, language, focused }: { client: DriverClient; language: S
       <Section title={label('Start parking', 'ابدأ الركن')}>
         <Panel>
           <Text tone="muted">{label('Scan the code the attendant shows you. The street and the price come with it.', 'امسح الرمز الذي يعرضه السايس. يأتي معه الشارع والسعر.')}</Text>
-          <Button icon="qrcode-scan" label={label('Scan the entry code', 'امسح رمز الدخول')} onPress={() => { setNotice(undefined); setStart({ stage: 'camera', siteId: '', code: '' }); }} />
+          <Button icon="qr-code-outline" label={label('Scan the entry code', 'امسح رمز الدخول')} onPress={() => { setNotice(undefined); setStart({ stage: 'camera', siteId: '', code: '' }); }} />
           <Button kind="quiet" label={label('Type the code instead', 'اكتب الرمز بدلًا من ذلك')} onPress={() => { setNotice(undefined); setStart({ stage: 'sheet', siteId: '', code: '' }); }} />
         </Panel>
       </Section>
@@ -127,10 +127,10 @@ function Park({ client, language, focused }: { client: DriverClient; language: S
         {!point ? (
           <Panel>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-              <Badge icon="map-marker-radius-outline" tone="accent" />
+              <Badge icon="location-outline" tone="accent" />
               <Text tone="muted" style={{ flex: 1 }}>{label('See the streets around you, how full they are and the official price.', 'شاهد الشوارع حولك ومدى امتلائها والسعر الرسمي.')}</Text>
             </View>
-            <Button kind="secondary" icon="crosshairs-gps" disabled={busy} label={label('Use my location', 'استخدم موقعي')} onPress={() => void run(async () => {
+            <Button kind="secondary" icon="locate-outline" disabled={busy} label={label('Use my location', 'استخدم موقعي')} onPress={() => void run(async () => {
               const permission = await requestForegroundPermissionsAsync();
               if (!permission.granted) {
                 setTyping(true);
@@ -145,7 +145,7 @@ function Park({ client, language, focused }: { client: DriverClient; language: S
           </Panel>
         ) : (
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-            <Button kind="quiet" compact icon="crosshairs-gps" label={label('Search somewhere else', 'ابحث في مكان آخر')} onPress={() => { setPoint(undefined); setSites(undefined); setNearbyError(''); }} />
+            <Button kind="quiet" compact icon="locate-outline" label={label('Search somewhere else', 'ابحث في مكان آخر')} onPress={() => { setPoint(undefined); setSites(undefined); setNearbyError(''); }} />
           </View>
         )}
         {typing && !point && (
@@ -154,7 +154,7 @@ function Park({ client, language, focused }: { client: DriverClient; language: S
               <View style={{ flex: 1 }}><Field label={label('Latitude', 'خط العرض')} keyboardType="numbers-and-punctuation" value={latitude} onChangeText={setLatitude} editable={!busy} /></View>
               <View style={{ flex: 1 }}><Field label={label('Longitude', 'خط الطول')} keyboardType="numbers-and-punctuation" value={longitude} onChangeText={setLongitude} editable={!busy} /></View>
             </View>
-            <Button kind="secondary" icon="magnify" label={label('Find parking', 'ابحث عن موقف')} disabled={busy || !latitude.trim() || !longitude.trim()} onPress={() => {
+            <Button kind="secondary" icon="search-outline" label={label('Find parking', 'ابحث عن موقف')} disabled={busy || !latitude.trim() || !longitude.trim()} onPress={() => {
               const coordinates = { latitude: Number(latitude), longitude: Number(longitude) };
               if (!Number.isFinite(coordinates.latitude) || !Number.isFinite(coordinates.longitude)) {
                 setNotice({ tone: 'error', text: label('Enter numeric coordinates.', 'أدخل إحداثيات رقمية.') });
@@ -167,7 +167,7 @@ function Park({ client, language, focused }: { client: DriverClient; language: S
         )}
         {nearbyError !== '' && <Notice notice={{ tone: 'error', text: nearbyError }} />}
         {point && sites === undefined && nearbyError === '' && <Loading />}
-        {sites?.length === 0 && <Empty icon="map-marker-off-outline" title={label('No sites nearby.', 'لا توجد مواقف قريبة.')} body={label('There is no committee site within 2 km of this point.', 'لا يوجد موقف تابع للجنة في نطاق 2 كم من هذه النقطة.')} />}
+        {sites?.length === 0 && <Empty icon="walk-outline" title={label('No sites nearby.', 'لا توجد مواقف قريبة.')} body={label('There is no committee site within 2 km of this point.', 'لا يوجد موقف تابع للجنة في نطاق 2 كم من هذه النقطة.')} />}
         {point && sites && sites.length > 0 && (
           <>
             <NearbyMap point={point} sites={sites} onSelect={choose} />
@@ -209,19 +209,19 @@ function Park({ client, language, focused }: { client: DriverClient; language: S
               {cars.length === 0 ? (
                 <Panel>
                   <Text tone="muted">{label('Save a car before opening a ticket.', 'احفظ سيارة قبل فتح تذكرة.')}</Text>
-                  <Button kind="secondary" icon="plus" label={label('Add a car', 'أضف سيارة')} onPress={() => { setStart(undefined); setAddingCar(true); }} />
+                  <Button kind="secondary" icon="add" label={label('Add a car', 'أضف سيارة')} onPress={() => { setStart(undefined); setAddingCar(true); }} />
                 </Panel>
               ) : (
                 <List>
                   {cars.map(car => <Row key={car.carRef} title={<Plate plate={car.plate} />} selected={carRef === car.carRef} disabled={busy}
-                    trailing={carRef === car.carRef ? <Pill tone="accent" icon="check" label={label('This car', 'هذه السيارة')} /> : undefined} onPress={() => setCarRef(car.carRef)} />)}
+                    trailing={carRef === car.carRef ? <Pill tone="accent" icon="checkmark" label={label('This car', 'هذه السيارة')} /> : undefined} onPress={() => setCarRef(car.carRef)} />)}
                 </List>
               )}
             </Section>
             <Section title={label('Entry code', 'رمز الدخول')}>
               <Field label={label('Code', 'الرمز')} value={start.code} editable={!busy} onChangeText={code => setStart({ ...start, code, siteId: siteFromCode(code) || start.siteId })}
                 hint={start.code.trim() ? label('Code ready.', 'الرمز جاهز.') : label('Scan it, or paste the code text here.', 'امسحه، أو الصق نص الرمز هنا.')} />
-              <Button kind="secondary" icon="qrcode-scan" disabled={busy} label={start.code ? label('Scan again', 'امسح مرة أخرى') : label('Scan the entry code', 'امسح رمز الدخول')} onPress={() => setStart({ ...start, stage: 'camera' })} />
+              <Button kind="secondary" icon="qr-code-outline" disabled={busy} label={start.code ? label('Scan again', 'امسح مرة أخرى') : label('Scan the entry code', 'امسح رمز الدخول')} onPress={() => setStart({ ...start, stage: 'camera' })} />
               {!chosenSite && <Field label={label('Site reference', 'معرف الموقف')} value={start.siteId} editable={!busy} onChangeText={siteId => setStart({ ...start, siteId })}
                 hint={label('Filled in from the code.', 'يُملأ من الرمز.')} />}
             </Section>

@@ -23,7 +23,7 @@ import { wholeNumber } from './screen-kit';
 export function CommitteeHome({ token, language, focused }: ScreenProps) {
   const address = serverAddress();
   const client = useMemo(() => (address ? createSitesClient(fetchHandle(address), token) : undefined), [address, token]);
-  return client ? <SitesScreen client={client} language={language} focused={focused} /> : <Page><Empty icon="lan-disconnect" title="Server address required." /></Page>;
+  return client ? <SitesScreen client={client} language={language} focused={focused} /> : <Page><Empty icon="cloud-offline-outline" title="Server address required." /></Page>;
 }
 
 type Open = 'district' | 'zone' | 'site' | { siteId: string; label: string };
@@ -61,9 +61,9 @@ function SitesScreen({ client, language, focused }: { client: SitesClient; langu
   return (
     <Page onRefresh={() => void run(refresh)}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-        <Button compact icon="plus" label={label('New site', 'موقف جديد')} onPress={() => { setNotice(undefined); setOpen('site'); }} />
-        <Button compact kind="secondary" icon="plus" label={label('New zone', 'نطاق جديد')} onPress={() => { setNotice(undefined); setOpen('zone'); }} />
-        <Button compact kind="secondary" icon="plus" label={label('New district', 'منطقة جديدة')} onPress={() => { setNotice(undefined); setOpen('district'); }} />
+        <Button compact icon="add" label={label('New site', 'موقف جديد')} onPress={() => { setNotice(undefined); setOpen('site'); }} />
+        <Button compact kind="secondary" icon="add" label={label('New zone', 'نطاق جديد')} onPress={() => { setNotice(undefined); setOpen('zone'); }} />
+        <Button compact kind="secondary" icon="add" label={label('New district', 'منطقة جديدة')} onPress={() => { setNotice(undefined); setOpen('district'); }} />
       </View>
       <Notice notice={open ? undefined : notice} onDismiss={() => setNotice(undefined)} />
       {zones === undefined && busy && <Loading />}
@@ -156,7 +156,7 @@ function SitesScreen({ client, language, focused }: { client: SitesClient; langu
             <Section title={label('Closure or free period', 'إغلاق أو فترة مجانية')}>
               <Panel>
                 <Choices disabled={busy} value={eventKind} onChange={setEventKind} options={[
-                  { value: 'closure', label: label('Closure', 'إغلاق'), icon: 'cancel' },
+                  { value: 'closure', label: label('Closure', 'إغلاق'), icon: 'ban-outline' },
                   { value: 'free period', label: label('Free period', 'فترة مجانية'), icon: 'gift-outline' },
                 ]} />
                 <Field label={label('From', 'من')} value={eventFrom} onChangeText={setEventFrom} editable={!busy} keyboardType="numbers-and-punctuation" hint={label('YYYY-MM-DD HH:MM, Cairo time', 'YYYY-MM-DD HH:MM بتوقيت القاهرة')} />
