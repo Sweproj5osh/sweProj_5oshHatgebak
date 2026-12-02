@@ -10,7 +10,8 @@ Any PostgreSQL 14 or later works.
   PostgreSQL on 5432).
 - **A local installation** (for example Homebrew's `postgresql@14`): `export POSTGRES_URL=postgres://$USER@localhost:5432/postgres`.
 
-`npm start` and `npm run db:migrate` read the repository's `.env` when it exists (`tsx --env-file-if-exists=.env`), so
+`npm run demo` needs nothing set: it uses the shell's `POSTGRES_URL`, else `.env`, else starts the Docker database above
+by itself (`docs/demo/DEMO.md`). `npm start` and `npm run db:migrate` read the repository's `.env` when it exists (`tsx --env-file-if-exists=.env`), so
 `POSTGRES_URL` may live there instead of in the shell. Leave a variable out of `.env` rather than blank: a blank value
 counts as set. Give the development server its own database (`createdb sayes_development`, then
 `POSTGRES_URL=postgres://$USER@localhost:5432/sayes_development` in `.env`). `npm test` does not read `.env`: export a
