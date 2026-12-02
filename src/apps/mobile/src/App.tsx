@@ -11,12 +11,13 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { DRIVER_PREVIEW_TOKEN } from './features/driver/driver-session';
 import type { Mode } from './registry';
 import { serverAddress } from './server-address';
-import { SignIn, type Session } from './SignIn';
+import { SignIn, type Session, ALL_ROLES_ON_WEB } from './SignIn';
 import { Button, labeller, LanguageContext, Notice, space, useTheme, type Language } from './ui';
 import { LanguageSwitch, Welcome } from './Welcome';
 import { Workspace } from './Workspace';
 
-const web = Platform.OS === 'web';
+/** On the web the committee signs in straight away (ADR-25), unless every role is allowed there for a presentation. */
+const web = Platform.OS === 'web' && !ALL_ROLES_ON_WEB;
 
 export function App() {
   const [fontsLoaded] = useFonts({ IBMPlexSansArabic_400Regular, IBMPlexSansArabic_500Medium, IBMPlexSansArabic_600SemiBold, IBMPlexSansArabic_700Bold });
@@ -36,7 +37,7 @@ function Shell() {
   const [session, setSession] = useState<Session>();
   const label = labeller(language);
   const address = serverAddress();
-  const canPreview = __DEV__ && !web && mode === 'driver';
+  const canPreview = __DEV__ && Platform.OS !== 'web' && mode === 'driver';
   const httpsAddress = address?.startsWith('https://') ? address : undefined;
   const toggleLanguage = () => setLanguage(language === 'ar' ? 'en' : 'ar');
   const reset = () => {

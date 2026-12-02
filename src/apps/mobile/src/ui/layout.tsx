@@ -1,19 +1,26 @@
-import { Children, Fragment, isValidElement, type ReactNode } from 'react';
+import { Children, Fragment, isValidElement, useRef, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Button, Forward, Icon, Text, type IconName } from './controls';
 import { failureText, useLanguage } from './language';
 import { radius, space, useTheme } from './theme';
 
-/** One page of a workspace: scrolls, keeps taps while the keyboard is up, and pulls to re-read when it can. */
+/**
+ * One page of a workspace: scrolls, keeps taps while the keyboard is up, and pulls to re-read when it can.
+ * The pull-to-refresh control is always mounted, whether or not the screen has something to refresh
+ * yet: a control that appears when a field is first filled would re-mount the scroll view and drop the keyboard after
+ * the first character typed.
+ */
 export function Page({ children, onRefresh, refreshing = false }: { children: ReactNode; onRefresh?: (() => void) | undefined; refreshing?: boolean }) {
   const theme = useTheme();
+  const latestRefresh = useRef(onRefresh);
+  latestRefresh.current = onRefresh;
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
         style={{ flex: 1, backgroundColor: theme.page }}
         contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxl * 2, gap: space.xl, width: '100%', maxWidth: 760, alignSelf: 'center' }}
         keyboardShouldPersistTaps="handled"
-        refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.accent} colors={[theme.accent]} /> : undefined}
+        refreshControl={<RefreshControl refreshing={refreshing} enabled={onRefresh !== undefined} onRefresh={() => latestRefresh.current?.()} tintColor={theme.accent} colors={[theme.accent]} />}
       >
         {children}
       </ScrollView>
