@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p src/apps/mobile",
     "test": "vitest run",
     "fitness": "tsx src/fitness/run-all.ts",
+    "demo": "tsx demo/run-all.ts",
     "db:migrate": "tsx --env-file-if-exists=.env src/server/adapters/postgres/migrate.ts",
     "seed:prototype": "tsx --env-file-if-exists=.env demo/seed-prototype.ts"
   },
