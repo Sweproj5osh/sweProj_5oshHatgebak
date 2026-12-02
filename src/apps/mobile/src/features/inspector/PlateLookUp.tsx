@@ -17,14 +17,14 @@ export function PlateLookUp({ token, language }: ScreenProps) {
   const [siteId, setSiteId] = useState('');
   const [plate, setPlate] = useState('');
 
-  if (!client) return <Page><Empty icon="lan-disconnect" title="Server address required." /></Page>;
+  if (!client) return <Page><Empty icon="cloud-offline-outline" title="Server address required." /></Page>;
   return (
     <Page>
       <Panel>
         <Field label={label('Car reference', 'معرف السيارة')} value={carRef} editable={!busy} onChangeText={text => { setCarRef(text); setPlate(''); }} />
         <Field label={label('Site reference', 'معرف الموقف')} value={siteId} editable={!busy} onChangeText={text => { setSiteId(text); setPlate(''); }} />
         <Text variant="caption" tone="faint">{label('Every look-up is recorded in the audit log with your name.', 'كل بحث يُسجَّل في سجل المراجعة باسمك.')}</Text>
-        <Button icon="magnify" busy={busy} disabled={!carRef.trim() || !siteId.trim()} label={label('Look up the plate', 'ابحث عن اللوحة')} onPress={() => void run(async () => setPlate(await client.lookUpPlate(carRef.trim(), siteId.trim())))} />
+        <Button icon="search-outline" busy={busy} disabled={!carRef.trim() || !siteId.trim()} label={label('Look up the plate', 'ابحث عن اللوحة')} onPress={() => void run(async () => setPlate(await client.lookUpPlate(carRef.trim(), siteId.trim())))} />
       </Panel>
       <Notice notice={notice} />
       {plate !== '' && (

@@ -18,16 +18,16 @@ export function InspectorHome({ token, language }: ScreenProps) {
   const [deposits, setDeposits] = useState<readonly StaffDeposit[]>();
   const [reasons, setReasons] = useState<Record<string, string>>({});
 
-  if (!client) return <Page><Empty icon="lan-disconnect" title="Server address required." /></Page>;
+  if (!client) return <Page><Empty icon="cloud-offline-outline" title="Server address required." /></Page>;
   const load = async () => setDeposits(await client.siteDeposits(siteId.trim()));
   return (
     <Page onRefresh={siteId.trim() ? () => void run(load) : undefined}>
       <Panel>
         <Field label={label('Site reference', 'معرف الموقف')} value={siteId} onChangeText={setSiteId} editable={!busy} />
-        <Button icon="magnify" busy={busy && deposits === undefined} disabled={busy || !siteId.trim()} label={label('Show deposits', 'اعرض الإيداعات')} onPress={() => void run(load)} />
+        <Button icon="search-outline" busy={busy && deposits === undefined} disabled={busy || !siteId.trim()} label={label('Show deposits', 'اعرض الإيداعات')} onPress={() => void run(load)} />
       </Panel>
       <Notice notice={notice} onDismiss={() => setNotice(undefined)} />
-      {deposits?.length === 0 && <Empty icon="bank-outline" title={label('No deposits at this site.', 'لا توجد إيداعات في هذا الموقف.')} />}
+      {deposits?.length === 0 && <Empty icon="wallet-outline" title={label('No deposits at this site.', 'لا توجد إيداعات في هذا الموقف.')} />}
       {deposits && deposits.length > 0 && (
         <Section title={label('Deposits', 'الإيداعات')}>
           {deposits.map(deposit => {
@@ -46,7 +46,7 @@ export function InspectorHome({ token, language }: ScreenProps) {
                 {deposit.reason !== undefined && <Text tone="danger">{deposit.reason}</Text>}
                 {deposit.state === 'recorded' && (
                   <>
-                    <Button icon="check" disabled={busy} label={label('Confirm against the record', 'أكد مطابقة السجل')} onPress={() => void run(async () => {
+                    <Button icon="checkmark" disabled={busy} label={label('Confirm against the record', 'أكد مطابقة السجل')} onPress={() => void run(async () => {
                       await client.confirmDeposit(deposit.depositId);
                       await load();
                     })} />

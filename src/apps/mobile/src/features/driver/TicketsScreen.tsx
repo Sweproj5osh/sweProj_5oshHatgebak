@@ -24,14 +24,14 @@ export function TicketsScreen({ token, language, focused }: ScreenProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- read again each time the screen comes into view
   }, [focused]);
 
-  if (!client) return <Page><Empty icon="lan-disconnect" title="Server address required." /></Page>;
+  if (!client) return <Page><Empty icon="cloud-offline-outline" title="Server address required." /></Page>;
   const selected = tickets?.find(ticket => ticket.ticketId === selectedId);
   const ordered = [...(tickets ?? [])].sort((a, b) => (a.state === b.state ? b.openedAt.localeCompare(a.openedAt) : a.state === 'open' ? -1 : 1));
 
   if (selected) {
     return (
       <Page onRefresh={() => void run(reload)}>
-        <Button kind="quiet" compact icon={language === 'ar' ? 'arrow-right' : 'arrow-left'} label={label('All tickets', 'كل التذاكر')} onPress={() => setSelectedId(undefined)} style={{ alignSelf: 'flex-start' }} />
+        <Button kind="quiet" compact icon={language === 'ar' ? 'arrow-forward' : 'arrow-back'} label={label('All tickets', 'كل التذاكر')} onPress={() => setSelectedId(undefined)} style={{ alignSelf: 'flex-start' }} />
         <View style={{ gap: space.xs }}>
           <Text variant="title">{siteName(selected.siteId, language)}</Text>
           <Text tone="muted">{label('Opened', 'فُتحت')} {moment(selected.openedAt, language)}</Text>
@@ -58,7 +58,7 @@ export function TicketsScreen({ token, language, focused }: ScreenProps) {
             return (
               <Row
                 key={ticket.ticketId}
-                leading={<Badge icon={ticket.state === 'open' ? 'parking' : ticket.paymentStatus === 'paid' ? 'check' : 'ticket-outline'} tone={ticket.state === 'open' ? 'accent' : payment.tone === 'success' ? 'success' : 'neutral'} />}
+                leading={<Badge icon={ticket.state === 'open' ? 'parking' : ticket.paymentStatus === 'paid' ? 'checkmark' : 'ticket-outline'} tone={ticket.state === 'open' ? 'accent' : payment.tone === 'success' ? 'success' : 'neutral'} />}
                 title={siteName(ticket.siteId, language)}
                 subtitle={moment(ticket.openedAt, language)}
                 trailing={

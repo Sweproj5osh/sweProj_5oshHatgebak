@@ -16,8 +16,8 @@ import { StaffReports } from './features/staff/StaffReports';
 import { CommitteeHome } from './features/committee/CommitteeHome';
 import { PricesAndApprovals } from './features/committee/PricesAndApprovals';
 import { AttendantsAndTickets } from './features/committee/AttendantsAndTickets';
-import { StaffReports } from './features/staff/StaffReports';
 import { ComplaintsAndReports } from './features/committee/ComplaintsAndReports';
+import { AuditLog } from './features/dashboard/AuditLog';
 import { DashboardHome } from './features/dashboard/DashboardHome';
 import type { IconName, Language } from './ui';
 
@@ -41,15 +41,25 @@ interface Screen {
 
 /** Every screen of the app, one line each; the shell shows a role's screens as its tabs, in this order. */
 export const screens: readonly Screen[] = [
-  { key: 'driver-home', role: 'driver', title: { en: 'Driver', ar: 'سائق' }, component: DriverHome },
-  { key: 'attendant-home', role: 'attendant', title: { en: 'Attendant', ar: 'سايس' }, component: AttendantHome },
-  { key: 'inspector-home', role: 'inspector', title: { en: 'Inspector', ar: 'مفتش' }, component: InspectorHome },
-  { key: 'committee-home', role: 'committee', title: { en: 'Committee', ar: 'اللجنة' }, component: CommitteeHome },
-  { key: 'attendant-reports', role: 'attendant', title: { en: 'Reports', ar: 'البلاغات' }, component: StaffReports },
-  { key: 'inspector-reports', role: 'inspector', title: { en: 'Reports', ar: 'البلاغات' }, component: StaffReports },
-  { key: 'inspector-priority', role: 'inspector', title: { en: 'Priority list', ar: 'قائمة الأولوية' }, component: InspectorPriority },
-  { key: 'committee-dashboard', role: 'committee', title: { en: 'Money check', ar: 'مراجعة النقد' }, component: DashboardHome },
-  { key: 'committee-prices', role: 'committee', title: { en: 'Prices & approvals', ar: 'الأسعار والموافقات' }, component: PricesAndApprovals },
-  { key: 'committee-attendants', role: 'committee', title: { en: 'Attendants & tickets', ar: 'السايس والتذاكر' }, component: AttendantsAndTickets },
-  { key: 'committee-reports', role: 'committee', title: { en: 'Complaints & reports', ar: 'الشكاوى والبلاغات' }, component: ComplaintsAndReports },
+  { key: 'driver-park', role: 'driver', title: { en: 'Park', ar: 'اركن' }, icon: 'parking', component: ParkScreen },
+  { key: 'driver-tickets', role: 'driver', title: { en: 'Tickets', ar: 'التذاكر' }, icon: 'ticket-outline', component: TicketsScreen },
+  { key: 'driver-cars', role: 'driver', title: { en: 'My cars', ar: 'سياراتي' }, tab: { en: 'Cars', ar: 'السيارات' }, icon: 'car-outline', component: CarsScreen },
+  { key: 'driver-alerts', role: 'driver', title: { en: 'Alerts', ar: 'التنبيهات' }, icon: 'notifications-outline', component: AlertsScreen },
+  { key: 'driver-badge', role: 'driver', title: { en: 'Check a badge', ar: 'تحقق من شارة' }, icon: 'id-card-outline', component: BadgeScan },
+  { key: 'driver-privacy', role: 'driver', title: { en: 'Privacy', ar: 'الخصوصية' }, icon: 'shield-checkmark-outline', component: PrivacyScreen },
+  { key: 'attendant-shift', role: 'attendant', title: { en: 'My shift', ar: 'ورديتي' }, tab: { en: 'Shift', ar: 'الوردية' }, icon: 'time-outline', component: ShiftScreen },
+  { key: 'attendant-cash', role: 'attendant', title: { en: 'Cars and cash', ar: 'السيارات والنقد' }, tab: { en: 'Cash', ar: 'النقد' }, icon: 'cash-outline', component: CarsAndCash },
+  { key: 'attendant-assisted', role: 'attendant', title: { en: 'Assisted ticket', ar: 'تذكرة بمساعدة' }, tab: { en: 'Assist', ar: 'مساعدة' }, icon: 'hand-left-outline', component: AssistedTicket },
+  { key: 'attendant-deposits', role: 'attendant', title: { en: 'Deposits', ar: 'الإيداعات' }, icon: 'wallet-outline', component: AttendantDeposits },
+  { key: 'attendant-reports', role: 'attendant', title: { en: 'Reports', ar: 'البلاغات' }, icon: 'flag-outline', component: StaffReports },
+  { key: 'inspector-priority', role: 'inspector', title: { en: 'Priority list', ar: 'قائمة الأولوية' }, tab: { en: 'Priority', ar: 'الأولوية' }, icon: 'alert-circle-outline', component: InspectorPriority },
+  { key: 'inspector-deposits', role: 'inspector', title: { en: 'Cash deposits', ar: 'إيداعات النقد' }, tab: { en: 'Deposits', ar: 'الإيداعات' }, icon: 'wallet-outline', component: InspectorHome },
+  { key: 'inspector-plate', role: 'inspector', title: { en: 'Plate look-up', ar: 'البحث عن لوحة' }, tab: { en: 'Plates', ar: 'اللوحات' }, icon: 'search-outline', component: PlateLookUp },
+  { key: 'inspector-reports', role: 'inspector', title: { en: 'Reports', ar: 'البلاغات' }, icon: 'flag-outline', component: StaffReports },
+  { key: 'committee-sites', role: 'committee', title: { en: 'Sites', ar: 'المواقف' }, icon: 'map-outline', component: CommitteeHome },
+  { key: 'committee-prices', role: 'committee', title: { en: 'Prices and approvals', ar: 'الأسعار والموافقات' }, tab: { en: 'Prices', ar: 'الأسعار' }, icon: 'pricetags-outline', component: PricesAndApprovals },
+  { key: 'committee-attendants', role: 'committee', title: { en: 'Attendants and tickets', ar: 'السايس والتذاكر' }, tab: { en: 'Staff', ar: 'السايس' }, icon: 'people-outline', component: AttendantsAndTickets },
+  { key: 'committee-reports', role: 'committee', title: { en: 'Complaints and reports', ar: 'الشكاوى والبلاغات' }, tab: { en: 'Reports', ar: 'البلاغات' }, icon: 'chatbox-ellipses-outline', component: ComplaintsAndReports },
+  { key: 'committee-dashboard', role: 'committee', title: { en: 'Money check', ar: 'مراجعة النقد' }, tab: { en: 'Money', ar: 'النقد' }, icon: 'bar-chart-outline', component: DashboardHome },
+  { key: 'committee-audit', role: 'committee', title: { en: 'Audit log', ar: 'سجل المراجعة' }, tab: { en: 'Audit', ar: 'المراجعة' }, icon: 'reader-outline', component: AuditLog },
 ];

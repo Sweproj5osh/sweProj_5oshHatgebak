@@ -37,13 +37,13 @@ export function TicketDetail({ client, ticket, onChanged }: {
         </View>
         <Notice notice={notice} onDismiss={() => setNotice(undefined)} />
         {ticket.paymentStatus === 'unpaid' && (
-          <Button icon="cellphone" busy={busy} label={label('Pay in the app', 'ادفع في التطبيق')} onPress={() => void run(async () => {
+          <Button icon="phone-portrait-outline" busy={busy} label={label('Pay in the app', 'ادفع في التطبيق')} onPress={() => void run(async () => {
             const answer = await client.pay(ticket.ticketId);
             setNotice({ tone: answer.payment.state === 'paid' ? 'success' : 'info', text: answer.message ?? answer.payment.state });
             await onChanged();
           })} />
         )}
-        <Button kind="secondary" icon="receipt-text-outline" disabled={busy} label={label('Show the receipt', 'اعرض الإيصال')} onPress={() => void run(async () => setReceipt(await client.receipt(ticket.ticketId)))} />
+        <Button kind="secondary" icon="receipt-outline" disabled={busy} label={label('Show the receipt', 'اعرض الإيصال')} onPress={() => void run(async () => setReceipt(await client.receipt(ticket.ticketId)))} />
       </Panel>
 
       {receipt && (

@@ -85,7 +85,7 @@ export function SignIn({ address, mode, onSession, onDriverPreview }: {
             hint={label('We send a one-time code to this number.', 'سنرسل رمز تحقق لمرة واحدة إلى هذا الرقم.')} />
         )}
         <Notice notice={error && { tone: 'error', text: messages[error][arabic ? 'ar' : 'en'] }} />
-        <Button busy={busy} icon={sent ? 'login' : 'message-text-outline'} label={sent ? label('Sign in', 'تسجيل الدخول') : label('Send code', 'إرسال الرمز')} onPress={() => void submit()} />
+        <Button busy={busy} icon={sent ? 'log-in-outline' : 'chatbubble-ellipses-outline'} label={sent ? label('Sign in', 'تسجيل الدخول') : label('Send code', 'إرسال الرمز')} onPress={() => void submit()} />
         {sent && <Button kind="quiet" label={label('Use another number', 'استخدم رقمًا آخر')} disabled={busy} onPress={() => { setSent(false); setCode(''); setError(undefined); }} />}
       </Panel>
       {onDriverPreview && sent && <Text variant="caption" tone="faint">{label('Development build: leave the code empty to preview the driver screens.', 'نسخة التطوير: اترك الرمز فارغًا لمعاينة شاشات السائق.')}</Text>}

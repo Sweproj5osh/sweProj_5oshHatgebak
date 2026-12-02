@@ -47,7 +47,7 @@ export function NearbyMap({ point, sites, onSelect }: { point: GeoPoint; sites: 
           );
         })}
         <View style={{ position: 'absolute', left: '50%', top: '50%', marginLeft: -14, marginTop: -14, width: 28, height: 28, borderRadius: radius.pill, backgroundColor: theme.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
-          <View style={{ width: 12, height: 12, borderRadius: radius.pill, backgroundColor: theme.accent, borderWidth: 2, borderColor: theme.surface }} />
+          <View style={{ width: 12, height: 12, borderRadius: radius.pill, backgroundColor: theme.ink, borderWidth: 2, borderColor: theme.surface }} />
         </View>
         {offsets.map((offset, index) => {
           const site = sites[index];
@@ -70,7 +70,7 @@ export function NearbyMap({ point, sites, onSelect }: { point: GeoPoint; sites: 
           );
         })}
       </View>
-      <Text variant="caption" tone="faint">{label('Approximate positions. The blue dot is you.', 'مواقع تقريبية. النقطة الزرقاء موقعك.')}</Text>
+      <Text variant="caption" tone="faint">{label('Approximate positions. The dark dot in the middle is you.', 'مواقع تقريبية. النقطة الداكنة في المنتصف موقعك.')}</Text>
     </View>
   );
 }

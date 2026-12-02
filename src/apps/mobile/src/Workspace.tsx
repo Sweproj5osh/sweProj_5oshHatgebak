@@ -1,6 +1,6 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { BackHandler, Pressable, Text as NativeText, useWindowDimensions, View } from 'react-native';
+import { BackHandler, Platform, Pressable, Text as NativeText, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { screens } from './registry';
 import type { Session } from './SignIn';
@@ -12,8 +12,9 @@ const TABS_THAT_FIT = 5;
 
 /** The filled form of an outline icon, for the tab that is on. */
 function filled(icon: IconName): IconName {
+  if (icon === 'parking') return 'parking-filled';
   const solid = icon.replace(/-outline$/, '');
-  return solid in MaterialCommunityIcons.glyphMap ? (solid as IconName) : icon;
+  return solid in Ionicons.glyphMap ? (solid as IconName) : icon;
 }
 
 /**
@@ -43,6 +44,7 @@ export function Workspace({ session, onSignOut, onToggleLanguage }: { session: S
   }
 
   useEffect(() => {
+    if (Platform.OS === 'web') return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (current === first) return false;
       setCurrent(first);
@@ -80,7 +82,7 @@ export function Workspace({ session, onSignOut, onToggleLanguage }: { session: S
   const signOut = (
     <Sheet visible={leaving} title={label('Sign out?', 'تسجيل الخروج؟')} onClose={() => setLeaving(false)}>
       <Text tone="muted">{label('You will need a new code by text message to sign in again.', 'ستحتاج إلى رمز جديد برسالة نصية لتسجيل الدخول مرة أخرى.')}</Text>
-      <Button kind="danger" icon="logout" label={label('Sign out', 'تسجيل الخروج')} onPress={onSignOut} />
+      <Button kind="danger" icon="log-out-outline" label={label('Sign out', 'تسجيل الخروج')} onPress={onSignOut} />
       <Button kind="secondary" label={label('Stay signed in', 'ابقَ مسجلًا')} onPress={() => setLeaving(false)} />
     </Sheet>
   );
@@ -110,11 +112,11 @@ export function Workspace({ session, onSignOut, onToggleLanguage }: { session: S
           </View>
           <View style={{ gap: space.sm, paddingHorizontal: space.sm, alignItems: 'flex-start' }}>
             <LanguageSwitch onToggle={onToggleLanguage} />
-            <Button kind="quiet" compact icon="logout" label={label('Sign out', 'تسجيل الخروج')} onPress={() => setLeaving(true)} />
+            <Button kind="quiet" compact icon="log-out-outline" label={label('Sign out', 'تسجيل الخروج')} onPress={() => setLeaving(true)} />
           </View>
         </View>
         <View style={{ flex: 1 }}>
-          <View style={{ paddingHorizontal: space.xl, paddingTop: insets.top + space.xl, paddingBottom: space.sm, maxWidth: 760 + space.lg * 2, width: '100%', alignSelf: 'center' }}>
+          <View style={{ paddingHorizontal: space.lg, paddingTop: insets.top + space.xl, paddingBottom: space.sm, maxWidth: 760, width: '100%', alignSelf: 'center' }}>
             <Text variant="title" accessibilityRole="header">{title}</Text>
           </View>
           {pages}
@@ -129,12 +131,12 @@ export function Workspace({ session, onSignOut, onToggleLanguage }: { session: S
       <View style={{ paddingTop: insets.top + space.sm, paddingBottom: space.sm, paddingHorizontal: space.lg, flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: theme.surface, borderBottomWidth: 1, borderColor: theme.line }}>
         <Text variant="title" accessibilityRole="header" numberOfLines={1} style={{ flex: 1 }}>{title}</Text>
         <LanguageSwitch onToggle={onToggleLanguage} />
-        <IconButton icon="logout" label={label('Sign out', 'تسجيل الخروج')} onPress={() => setLeaving(true)} />
+        <IconButton icon="log-out-outline" label={label('Sign out', 'تسجيل الخروج')} onPress={() => setLeaving(true)} />
       </View>
       {pages}
       <View accessibilityRole="tablist" style={{ flexDirection: 'row', backgroundColor: theme.surface, borderTopWidth: 1, borderColor: theme.line, paddingBottom: Math.max(insets.bottom, space.sm), paddingTop: space.xs }}>
         {[...tabs.map(screen => ({ key: screen.key, icon: screen.icon, name: (screen.tab ?? screen.title)[language], on: screen.key === current })),
-          ...(overflow ? [{ key: MORE, icon: 'dots-horizontal' as IconName, name: label('More', 'المزيد'), on: onMore }] : [])].map(tab => (
+          ...(overflow ? [{ key: MORE, icon: 'ellipsis-horizontal' as IconName, name: label('More', 'المزيد'), on: onMore }] : [])].map(tab => (
           <Pressable key={tab.key} accessibilityRole="tab" accessibilityLabel={tab.name} accessibilityState={{ selected: tab.on }} onPress={() => open(tab.key)}
             style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 52, gap: 2 }}>
             <View style={{ paddingHorizontal: space.lg, paddingVertical: 3, borderRadius: 999, backgroundColor: tab.on ? theme.accentSoft : 'transparent' }}>

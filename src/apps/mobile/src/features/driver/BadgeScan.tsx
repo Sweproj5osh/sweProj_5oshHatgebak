@@ -19,27 +19,27 @@ export function BadgeScan({ token, language }: ScreenProps) {
   const [camera, setCamera] = useState(false);
   const [typing, setTyping] = useState(false);
 
-  if (!client) return <Page><Empty icon="lan-disconnect" title="Server address required." /></Page>;
+  if (!client) return <Page><Empty icon="cloud-offline-outline" title="Server address required." /></Page>;
   const check = (text: string) => run(async () => {
     setBadge(undefined);
     setBadge(await client.badge(text.trim()));
   });
 
   const verdict = badge && {
-    valid: { tone: 'success' as const, icon: 'shield-check-outline' as const, text: label('Licensed attendant', 'سايس مرخّص') },
-    suspended: { tone: 'danger' as const, icon: 'shield-alert-outline' as const, text: label('Licence suspended', 'الرخصة موقوفة') },
-    revoked: { tone: 'danger' as const, icon: 'shield-alert-outline' as const, text: label('Licence revoked', 'الرخصة ملغاة') },
-    none: { tone: 'danger' as const, icon: 'shield-alert-outline' as const, text: label('No licence on record', 'لا توجد رخصة مسجلة') },
+    valid: { tone: 'success' as const, icon: 'shield-checkmark-outline' as const, text: label('Licensed attendant', 'سايس مرخّص') },
+    suspended: { tone: 'danger' as const, icon: 'warning-outline' as const, text: label('Licence suspended', 'الرخصة موقوفة') },
+    revoked: { tone: 'danger' as const, icon: 'warning-outline' as const, text: label('Licence revoked', 'الرخصة ملغاة') },
+    none: { tone: 'danger' as const, icon: 'warning-outline' as const, text: label('No licence on record', 'لا توجد رخصة مسجلة') },
   }[badge.licenceState ?? 'none'];
 
   return (
     <Page>
       <Panel>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-          <Badge icon="card-account-details-outline" tone="accent" size={48} />
+          <Badge icon="id-card-outline" tone="accent" size={48} />
           <Text tone="muted" style={{ flex: 1 }}>{label('Scan the code on the attendant\'s badge before you hand over anything.', 'امسح الرمز على شارة السايس قبل أن تدفع أي شيء.')}</Text>
         </View>
-        <Button icon="qrcode-scan" disabled={busy} label={label('Scan the badge', 'امسح الشارة')} onPress={() => setCamera(true)} />
+        <Button icon="qr-code-outline" disabled={busy} label={label('Scan the badge', 'امسح الشارة')} onPress={() => setCamera(true)} />
         {!typing && <Button kind="quiet" label={label('Type the badge code instead', 'اكتب رمز الشارة بدلًا من ذلك')} onPress={() => setTyping(true)} />}
         {typing && (
           <>

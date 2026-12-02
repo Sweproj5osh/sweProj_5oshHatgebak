@@ -15,7 +15,7 @@ export function EndParking({ client, ticketId, place, onClosed }: { client: Driv
   const [code, setCode] = useState('');
   return (
     <>
-      <Button icon="qrcode-scan" label={label('End parking', 'إنهاء الركن')} onPress={() => { setCode(''); setNotice(undefined); setStage('camera'); }} />
+      <Button icon="qr-code-outline" label={label('End parking', 'إنهاء الركن')} onPress={() => { setCode(''); setNotice(undefined); setStage('camera'); }} />
       <CameraSheet visible={stage === 'camera'} title={label('Scan the exit code', 'امسح رمز الخروج')}
         capture={{ kind: 'code', onCode: setCode }} onClose={() => setStage('sheet')} />
       <Sheet visible={stage === 'sheet'} title={label('End parking', 'إنهاء الركن')} onClose={() => setStage('idle')}>
@@ -23,13 +23,13 @@ export function EndParking({ client, ticketId, place, onClosed }: { client: Driv
         <Field label={label('Exit code', 'رمز الخروج')} value={code} onChangeText={setCode} editable={!busy}
           hint={code.trim() ? label('Code ready. Close the ticket to see the fee.', 'الرمز جاهز. أغلق التذكرة لترى الرسوم.') : label('Scan the code the attendant shows you, or paste it here.', 'امسح الرمز الذي يعرضه السايس، أو الصقه هنا.')} />
         <Notice notice={notice} />
-        <Button icon="check" busy={busy} disabled={!code.trim()} label={label('Close the ticket', 'أغلق التذكرة')} onPress={() => void run(async () => {
+        <Button icon="checkmark" busy={busy} disabled={!code.trim()} label={label('Close the ticket', 'أغلق التذكرة')} onPress={() => void run(async () => {
           const closed = await client.close(ticketId, code.trim());
           setCode('');
           setStage('idle');
           await onClosed(closed);
         })} />
-        <Button kind="secondary" icon="qrcode-scan" label={label('Scan again', 'امسح مرة أخرى')} disabled={busy} onPress={() => setStage('camera')} />
+        <Button kind="secondary" icon="qr-code-outline" label={label('Scan again', 'امسح مرة أخرى')} disabled={busy} onPress={() => setStage('camera')} />
       </Sheet>
     </>
   );

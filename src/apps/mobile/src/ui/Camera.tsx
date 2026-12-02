@@ -75,7 +75,7 @@ export function CameraSheet({ visible, title, capture, onClose }: { visible: boo
 
           {denied ? (
             <View style={{ gap: space.md, padding: space.lg, borderRadius: radius.panel, backgroundColor: 'rgba(244, 247, 249, 0.08)' }}>
-              <Icon name="camera-off-outline" size={32} color={glass} />
+              <Icon name="ban-outline" size={32} color={glass} />
               <Text variant="bodyStrong" style={{ color: glass }}>{label('The camera is not allowed.', 'الكاميرا غير مسموح بها.')}</Text>
               <Text style={{ color: glass }}>
                 {capture.kind === 'code'
