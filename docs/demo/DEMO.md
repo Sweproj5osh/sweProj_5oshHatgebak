@@ -6,17 +6,22 @@ the demos; they call the same entry point the tests and `npm start` use.
 
 ## Run it
 
-From the repository root (Node.js 24, as in the README):
+One command, on macOS, Linux or Windows, with Node.js 24 and Docker Desktop installed (`demo/run-all.ts`):
 
 ```bash
-npm ci                                  # once
-npx tsx demo/01-driver-journey.ts       # about 1 second each
-npx tsx demo/02-fees-and-payment.ts
-npx tsx demo/03-integrity-guarantees.ts
-npx tsx demo/04-jobs-and-money-check.ts
-npx tsx demo/05-driver-badge-and-feedback.ts
-./demo/run-all.sh                       # all five in a row
-NO_COLOR=1 npx tsx demo/01-driver-journey.ts > out.txt   # plain text, for slides
+npm ci          # once
+npm run demo    # all five demos, about ten seconds
+```
+
+The command finds the database by itself: `POSTGRES_URL` in the shell, else in the repository's `.env`, else the
+development PostgreSQL of `db/compose.yaml`, which it starts through Docker when it is not running. It prints every
+demo, then a summary with the PASS and FAIL counts, and exits non-zero when any claim failed. Without Docker, point
+`POSTGRES_URL` at any PostgreSQL 14 or later whose role may create databases (`docs/setup/database.md`).
+
+```bash
+npm run demo -- 1 5                                   # a subset, by number
+npx tsx demo/01-driver-journey.ts                     # one demo on its own (needs POSTGRES_URL in the shell or .env)
+NO_COLOR=1 npm run demo > out.txt                     # plain text, for slides
 ```
 
 Every demo prints `PASS`/`FAIL` for each claim it makes and exits non-zero if one fails, so a broken demo is never silent.

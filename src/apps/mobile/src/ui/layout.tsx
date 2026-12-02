@@ -5,7 +5,7 @@ import { failureText, useLanguage } from './language';
 import { radius, space, useTheme } from './theme';
 
 /** One page of a workspace: scrolls, keeps taps while the keyboard is up, and pulls to re-read when it can. */
-export function Page({ children, onRefresh, refreshing = false }: { children: ReactNode; onRefresh?: () => void; refreshing?: boolean }) {
+export function Page({ children, onRefresh, refreshing = false }: { children: ReactNode; onRefresh?: (() => void) | undefined; refreshing?: boolean }) {
   const theme = useTheme();
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

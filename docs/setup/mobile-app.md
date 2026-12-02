@@ -45,7 +45,7 @@ The payment button uses the existing simulated payment contract. Device camera a
 
 The whole journey is also an automated test on the server's own composition: `src/apps/shared-client/driver/driver-journey.test.ts` signs in, saves an Arabic plate, finds the street, parks, pays, reads the receipt, rates, reports with a photo, reads the alerts and checks a badge, all through the entry point. The client's own cases are in `driver-client.test.ts` beside it.
 
-From the repository root, with a development PostgreSQL connection in `POSTGRES_URL`, run `npx tsx demo/01-driver-journey.ts` for the server-side journey. The demo uses isolated test data and covers sign-in, car registration, nearby search, ticket opening and history. The automated driver client tests are in `src/apps/shared-client`.
+From the repository root, run `npm run demo -- 1 5` for the server-side driver journeys (the command finds or starts the database by itself; `docs/demo/DEMO.md`). The demo uses isolated test data and covers sign-in, car registration, nearby search, ticket opening and history. The automated driver client tests are in `src/apps/shared-client`.
 
 ## Test the committee dashboard and the inspector priority list
 

@@ -45,6 +45,7 @@ npm ci                 # install (Node.js 24)
 npm run typecheck      # TypeScript, strict mode: the server, and the app in src/apps/mobile (docs/setup/mobile-app.md)
 npm test               # Vitest, against the PostgreSQL named by POSTGRES_URL (docs/setup/database.md)
 npm run fitness        # the static fitness functions F1, F10, F11, F12, F13, F14
+npm run demo           # the five presentation demos; finds or starts the database by itself (docs/demo/DEMO.md)
 npx tsx src/fitness/f14-production-code-never-reaches-test-code.ts     # one fitness function alone
 npm run db:migrate     # apply the migrations the database named by POSTGRES_URL lacks (as its owner)
 cp .env.example .env && npm start                                      # the HTTPS entry point: POSTGRES_URL, TLS_CERT_PATH, TLS_KEY_PATH
