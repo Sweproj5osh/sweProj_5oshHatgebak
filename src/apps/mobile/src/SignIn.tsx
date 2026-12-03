@@ -7,6 +7,12 @@ import type { Mode } from './registry';
 import { Badge, Button, Field, labeller, Notice, Panel, space, Text, useLanguage } from './ui';
 import { ROLES } from './Welcome';
 
+/**
+ * The browser build is the committee's (ADR-25). For a presentation or a recording on one computer, every role may sign
+ * in from the browser too, with EXPO_PUBLIC_WEB_ALL_ROLES=true at build time; the server checks every role as before.
+ */
+export const ALL_ROLES_ON_WEB = process.env.EXPO_PUBLIC_WEB_ALL_ROLES === 'true';
+
 export type Session = { mode: Mode; token: string; preview?: boolean };
 
 export function SignIn({ address, mode, onSession, onDriverPreview }: {
@@ -56,7 +62,7 @@ export function SignIn({ address, mode, onSession, onDriverPreview }: {
       }
       const { role, token } = result.value;
       const verified = role === 'member' || role === 'chair' ? 'committee' : role;
-      if (!verified || (Platform.OS === 'web' && verified !== 'committee')) setError('role');
+      if (!verified || (Platform.OS === 'web' && !ALL_ROLES_ON_WEB && verified !== 'committee')) setError('role');
       else onSession({ mode: verified, token });
     } catch {
       setError('unexpected');
