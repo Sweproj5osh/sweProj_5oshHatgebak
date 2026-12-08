@@ -4,15 +4,20 @@ import { createServer, type Server } from 'node:https';
 import type { RequestHandler } from './handle-request';
 import type { HttpResponse, HttpMethod } from '../shared/operation-contract';
 import type { HttpRequest } from './http';
+import { createWebBundleResponder } from './static-web';
 
 const METHODS: readonly HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 /** A browser page on this computer: http or https, localhost or 127.0.0.1, any port. */
 const LOCAL_BROWSER_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
+/** Any HTTPS browser origin allowed to call the hosted server when no explicit allowlist is set (ADR-35). */
+const HTTPS_BROWSER_ORIGIN = /^https:\/\/[^/\s]+$/;
 
 export const TLS_CERT_PATH_VARIABLE = 'TLS_CERT_PATH';
 export const TLS_KEY_PATH_VARIABLE = 'TLS_KEY_PATH';
 /** Set to `true` only on a host whose edge ends HTTPS and forwards over the host's encrypted private network (ADR-31). */
 export const TLS_ENDS_AT_HOST_EDGE_VARIABLE = 'TLS_ENDS_AT_HOST_EDGE';
+/** Optional comma-separated list of browser origins allowed to call the hosted server across origins (ADR-35). */
+export const ALLOWED_BROWSER_ORIGINS_VARIABLE = 'ALLOWED_BROWSER_ORIGINS';
 
 /** The server's certificate and private key, as PEM text. */
 export interface TlsCertificate {
@@ -46,24 +51,49 @@ export function tlsEndsAtHostEdge(environment: NodeJS.ProcessEnv): boolean {
   return environment[TLS_ENDS_AT_HOST_EDGE_VARIABLE] === 'true';
 }
 
-/**
- * The humble adapter between Node's https module and the pipeline: parse, hand over, serialise. No rules here.
- * `localBrowsers` (prototype mode only, ADR-34) lets a web page on this computer call the server from its own port.
- */
-export function createHttpsServer(handle: RequestHandler, certificate: TlsCertificate, options: { readonly localBrowsers?: boolean } = {}): Server {
-  const serve = listenerFor(handle, clientAddressOf);
-  return createServer({ cert: certificate.cert, key: certificate.key }, options.localBrowsers === true ? answeringLocalBrowsers(serve) : serve);
+/** Optional comma-separated list of allowed browser origins for the hosted server (ADR-35). */
+export function readAllowedBrowserOrigins(environment: NodeJS.ProcessEnv): readonly string[] | undefined {
+  const raw = environment[ALLOWED_BROWSER_ORIGINS_VARIABLE];
+  if (raw === undefined || raw.trim() === '') {
+    return undefined;
+  }
+  const origins = raw
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter((origin) => origin !== '');
+  return origins.length === 0 ? undefined : origins;
 }
 
 /**
- * Prototype mode (ADR-34): the committee's development web page runs on its own port, so the browser asks before each
- * call (an OPTIONS request) and reads an answer only when the server names the page's origin. Only an origin on this
- * computer is named; every token and permission is still checked by the pipeline, and other origins are served as before.
+ * The humble adapter between Node's https module and the pipeline: parse, hand over, serialise. No rules here.
+ * `localBrowsers` (prototype mode only, ADR-34) lets a web page on this computer call the server from its own port.
+ * `webBundleDirectory` (ADR-35) serves the exported committee browser build from this same HTTPS origin.
  */
-function answeringLocalBrowsers(serve: (incoming: IncomingMessage, outgoing: ServerResponse) => Promise<void>) {
+export function createHttpsServer(
+  handle: RequestHandler,
+  certificate: TlsCertificate,
+  options: { readonly localBrowsers?: boolean; readonly webBundleDirectory?: string } = {},
+): Server {
+  const serveApi = listenerFor(handle, clientAddressOf);
+  const serve = options.webBundleDirectory === undefined ? serveApi : withWebBundle(serveApi, options.webBundleDirectory);
+  return createServer(
+    { cert: certificate.cert, key: certificate.key },
+    options.localBrowsers === true ? answeringCrossOriginBrowsers(serve, (origin) => LOCAL_BROWSER_ORIGIN.test(origin)) : serve,
+  );
+}
+
+/**
+ * Answers Cross-Origin Resource Sharing (CORS) preflight `OPTIONS` requests and attaches `Access-Control-Allow-Origin`
+ * for permitted browser origins. Every token, live status, rate limit and permission is still checked by the pipeline;
+ * other origins are passed through unchanged.
+ */
+function answeringCrossOriginBrowsers(
+  serve: (incoming: IncomingMessage, outgoing: ServerResponse) => Promise<void>,
+  isAllowedOrigin: (origin: string) => boolean,
+) {
   return (incoming: IncomingMessage, outgoing: ServerResponse): void => {
     const origin = incoming.headers.origin;
-    if (typeof origin !== 'string' || !LOCAL_BROWSER_ORIGIN.test(origin)) {
+    if (typeof origin !== 'string' || !isAllowedOrigin(origin)) {
       void serve(incoming, outgoing);
       return;
     }
@@ -86,17 +116,52 @@ function answeringLocalBrowsers(serve: (incoming: IncomingMessage, outgoing: Ser
  * The same adapter behind a host edge that ends HTTPS (ADR-31). The edge overwrites `x-forwarded-proto` and
  * `x-real-ip` on every request it forwards, so a request without both did not come through the edge and is refused,
  * and the client's address is the edge's `x-real-ip`, not the socket's (the edge's own address would put every caller
- * under one sign-in rate limit).
+ * under one sign-in rate limit). Also serves the committee web build on this origin and answers browser preflight
+ * requests from allowed origins (ADR-35).
  */
-export function createHostEdgeServer(handle: RequestHandler): ReturnType<typeof createPlainServer> {
-  const serveThroughEdge = listenerFor(handle, forwardedClientAddressOf);
+export function createHostEdgeServer(
+  handle: RequestHandler,
+  options: { readonly webBundleDirectory?: string; readonly allowedBrowserOrigins?: readonly string[] } = {},
+): ReturnType<typeof createPlainServer> {
+  const serveApiThroughEdge = listenerFor(handle, forwardedClientAddressOf);
+  const serveWithWeb =
+    options.webBundleDirectory === undefined ? serveApiThroughEdge : withWebBundle(serveApiThroughEdge, options.webBundleDirectory);
+  const serveThroughEdge = answeringCrossOriginBrowsers(serveWithWeb, (origin) =>
+    isAllowedEdgeBrowserOrigin(origin, options.allowedBrowserOrigins),
+  );
   return createPlainServer((incoming, outgoing) => {
     if (incoming.headers['x-forwarded-proto'] !== 'https' || typeof incoming.headers['x-real-ip'] !== 'string') {
       writeJson(outgoing, 403, { error: 'only HTTPS requests forwarded by the host edge are served' });
       return;
     }
-    void serveThroughEdge(incoming, outgoing);
+    serveThroughEdge(incoming, outgoing);
   });
+}
+
+function isAllowedEdgeBrowserOrigin(origin: string, explicitOrigins: readonly string[] | undefined): boolean {
+  if (explicitOrigins !== undefined) {
+    return explicitOrigins.includes(origin);
+  }
+  return LOCAL_BROWSER_ORIGIN.test(origin) || HTTPS_BROWSER_ORIGIN.test(origin);
+}
+
+function withWebBundle(
+  serveApi: (incoming: IncomingMessage, outgoing: ServerResponse) => Promise<void>,
+  webBundleDirectory: string,
+): (incoming: IncomingMessage, outgoing: ServerResponse) => Promise<void> {
+  const respondWithAsset = createWebBundleResponder(webBundleDirectory);
+  return async (incoming, outgoing): Promise<void> => {
+    try {
+      if (await respondWithAsset(incoming, outgoing)) {
+        return;
+      }
+    } catch (error) {
+      console.error(`Failed to read committee web bundle asset: ${error instanceof Error ? error.message : String(error)}`);
+      writeJson(outgoing, 500, { error: 'internal error' });
+      return;
+    }
+    await serveApi(incoming, outgoing);
+  };
 }
 
 function listenerFor(handle: RequestHandler, addressOf: (incoming: IncomingMessage) => string) {

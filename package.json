@@ -8,6 +8,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "build": "npm run bundle:web --workspace @5osh-hatgebak/mobile",
     "start": "tsx --env-file-if-exists=.env src/server/main.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p src/apps/mobile",
     "test": "vitest run",
