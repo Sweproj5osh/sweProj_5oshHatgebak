@@ -2,7 +2,9 @@
 
 The host is the one proposed in ADR-31. Its edge ends HTTPS, so the deployed server runs with
 `TLS_ENDS_AT_HOST_EDGE=true` (`https.md`, "In production"). The host builds the repository with its Node.js builder:
-it reads `engines.node` (24), installs every dependency including `tsx`, and starts with `npm start`. Nothing else
+it reads `engines.node` (24), installs every dependency including `tsx`, runs `npm run build` (which exports the
+committee web bundle to `src/apps/mobile/dist/web`, Architecture Decision Record 35), and starts with `npm start`.
+Opening `https://<domain>/` in a browser serves the committee web application from the same HTTPS origin. Nothing else
 needs configuring for the build.
 
 ## The variables

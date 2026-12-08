@@ -25,6 +25,14 @@
     ],
     "ios": {
       "bundleIdentifier": "com.lino123.5osh-hatgebak"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "03bce0c6-0862-4e78-9382-c9e391ae59ef"
+      }
+    },
+    "android": {
+      "package": "app.swe.khosh"
     }
   }
 }

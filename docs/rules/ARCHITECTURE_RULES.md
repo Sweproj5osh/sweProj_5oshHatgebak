@@ -131,7 +131,12 @@ Privacy (Law 151 of 2020) is a constraint, obeyed not ranked. Performance, scala
   the response, so a concurrent repeat waits and receives the stored answer.
 - A failed handler answers a plain "internal error" and a correlation id; the cause goes to the server log only.
 - The token is checked before the route: an unknown path answers 401 without a token, so the route table is not
-  discoverable.
+  discoverable. When the exported committee web build exists at `src/apps/mobile/dist/web`, the Hypertext Transfer
+  Protocol (HTTP) adapter serves only its exact static files on `GET` and `HEAD` (`/`, `/index.html`, `/favicon.ico`,
+  `/_expo/*`, `/assets/*`) from the same Hypertext Transfer Protocol Secure (HTTPS) origin (ADR-35, proposed); behind a
+  host edge, the adapter also answers Cross-Origin Resource Sharing (CORS) preflight `OPTIONS` requests for `localhost`,
+  `127.0.0.1` and `https://` origins (or `ALLOWED_BROWSER_ORIGINS` when set). Every other path still goes through the
+  token check.
 - Routes are resource-style REST endpoints (ADR-22), one controller file per resource, listed in
   `docs/architecture/rest-routes.md`. A path parameter joins the read's query or the write's body before any check reads
   it; repeating it with another value is refused with 400. Status codes are each operation's own.

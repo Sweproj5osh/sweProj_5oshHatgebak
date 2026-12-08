@@ -46,3 +46,4 @@ qualities are from ADR-01.
 | [ADR-32](ADR-32-staff-reports-road-blocks-mismatches-refused-scans-site-rank.md) | Proposed: complaints go up the hierarchy; a confirmed road block closes the site to new tickets; mismatch reports; the refused-scan counter (SR9) and the chosen-site rank (SR11); the two remaining alerts. ADR-31 is the hosting proposal on its own branch |
 | [ADR-33](ADR-33-app-design-kit-dependencies.md) | Proposed: the app's design kit adds safe-area insets, the Ionicons icon set and the IBM Plex Sans Arabic typeface |
 | [ADR-34](ADR-34-prototype-mode.md) | Proposed: prototype mode, for development and presentations only: any one-time code and any typed site code pass; refused on a hosted or production server |
+| [ADR-35](ADR-35-same-origin-committee-web.md) | Proposed: serve the exported committee web build from the server's own HTTPS origin (`/` and static bundle assets); unknown paths still answer 401 without a token |

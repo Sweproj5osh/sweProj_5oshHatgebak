@@ -1,6 +1,10 @@
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createHostEdgeServer, createHttpsServer, tlsEndsAtHostEdge } from './server';
+import { createHostEdgeServer, createHttpsServer, readAllowedBrowserOrigins, tlsEndsAtHostEdge } from './server';
+import { findBuiltWebBundle } from './static-web';
 import { httpsFetch } from '../test-support/https-fetch';
 import { testApplication, tokenFor } from '../test-support/test-helpers';
 import { throwawayCertificate } from '../test-support/throwaway-certificate';
@@ -137,5 +141,162 @@ describe('http server adapter for browsers on this computer, in prototype mode o
     const question = await ask(plainUrl, 'http://localhost:8083');
     expect(question.status).toBe(400);
     expect(question.headers.get('access-control-allow-origin')).toBeUndefined();
+  });
+});
+
+describe('http server adapter serving the same-origin committee web bundle (ADR-35)', () => {
+  let temporaryRoot = '';
+  let bundleDirectory = '';
+  let httpsServer: ReturnType<typeof createHttpsServer>;
+  let edgeServer: ReturnType<typeof createHostEdgeServer>;
+  let httpsBaseUrl = '';
+  let edgeBaseUrl = '';
+  const throughTheEdge = { 'x-forwarded-proto': 'https', 'x-real-ip': '203.0.113.7' };
+
+  beforeAll(async () => {
+    temporaryRoot = await mkdtemp(path.join(os.tmpdir(), 'sayes-web-bundle-'));
+    bundleDirectory = path.join(temporaryRoot, 'web');
+    const outsideSecret = path.join(temporaryRoot, 'secret.txt');
+    await writeFile(outsideSecret, 'not-public');
+    await mkdir(path.join(bundleDirectory, '_expo', 'static', 'js', 'web'), { recursive: true });
+    await mkdir(path.join(bundleDirectory, 'assets'), { recursive: true });
+    await writeFile(path.join(bundleDirectory, 'index.html'), '<!doctype html><div id="root"></div>');
+    await writeFile(path.join(bundleDirectory, 'metadata.json'), '{"version":0}');
+    await writeFile(path.join(bundleDirectory, '_expo', 'static', 'js', 'web', 'app.js'), 'console.log("ok");');
+    await writeFile(path.join(bundleDirectory, 'assets', 'font.ttf'), 'font-bytes');
+    await symlink(outsideSecret, path.join(bundleDirectory, 'assets', 'escape.ttf'));
+
+    const application = testApplication();
+    httpsServer = createHttpsServer(application.handle, certificate, { webBundleDirectory: bundleDirectory });
+    edgeServer = createHostEdgeServer(application.handle, { webBundleDirectory: bundleDirectory });
+    await new Promise<void>((resolve) => httpsServer.listen(0, resolve));
+    await new Promise<void>((resolve) => edgeServer.listen(0, resolve));
+    httpsBaseUrl = `https://127.0.0.1:${(httpsServer.address() as AddressInfo).port}`;
+    edgeBaseUrl = `http://127.0.0.1:${(edgeServer.address() as AddressInfo).port}`;
+  });
+
+  afterAll(async () => {
+    await new Promise<void>((resolve) => httpsServer.close(() => resolve()));
+    await new Promise<void>((resolve) => edgeServer.close(() => resolve()));
+    await rm(temporaryRoot, { recursive: true, force: true });
+  });
+
+  it('finds a built bundle only when index.html is present', async () => {
+    expect(await findBuiltWebBundle(bundleDirectory)).toBeTruthy();
+    expect(await findBuiltWebBundle(path.join(temporaryRoot, 'missing'))).toBeUndefined();
+  });
+
+  it('serves index.html and static bundle assets over HTTPS while keeping unknown paths token-checked', async () => {
+    const root = await fetch(`${httpsBaseUrl}/`);
+    expect(root.status).toBe(200);
+    expect(root.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    expect(root.headers.get('cache-control')).toBe('no-cache');
+    expect(await root.text()).toContain('<div id="root"></div>');
+
+    const headRoot = await fetch(`${httpsBaseUrl}/`, { method: 'HEAD' });
+    expect(headRoot.status).toBe(200);
+    expect(headRoot.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    expect(await headRoot.text()).toBe('');
+
+    const script = await fetch(`${httpsBaseUrl}/_expo/static/js/web/app.js`);
+    expect(script.status).toBe(200);
+    expect(script.headers.get('content-type')).toBe('text/javascript; charset=utf-8');
+    expect(script.headers.get('cache-control')).toContain('immutable');
+    expect(await script.text()).toBe('console.log("ok");');
+
+    const font = await fetch(`${httpsBaseUrl}/assets/font.ttf`);
+    expect(font.status).toBe(200);
+    expect(font.headers.get('content-type')).toBe('font/ttf');
+
+    const metadata = await fetch(`${httpsBaseUrl}/metadata.json`);
+    expect(metadata.status).toBe(401);
+
+    const unknown = await fetch(`${httpsBaseUrl}/unknown-page`);
+    expect(unknown.status).toBe(401);
+
+    const postRoot = await fetch(`${httpsBaseUrl}/`, { method: 'POST' });
+    expect(postRoot.status).toBe(401);
+  });
+
+  it('refuses path traversal and symlink escapes out of the web bundle directory', async () => {
+    const encodedTraversal = await fetch(`${httpsBaseUrl}/_expo/%2e%2e/%2e%2e/secret.txt`);
+    expect(encodedTraversal.status).toBe(401);
+
+    const symlinkEscape = await fetch(`${httpsBaseUrl}/assets/escape.ttf`);
+    expect(symlinkEscape.status).toBe(401);
+  });
+
+  it('serves the web bundle behind the host edge only for forwarded HTTPS requests', async () => {
+    const direct = await globalThis.fetch(`${edgeBaseUrl}/`);
+    expect(direct.status).toBe(403);
+
+    const forwarded = await globalThis.fetch(`${edgeBaseUrl}/`, { headers: throughTheEdge });
+    expect(forwarded.status).toBe(200);
+    expect(forwarded.headers.get('content-type')).toBe('text/html; charset=utf-8');
+
+    const forwardedApi = await globalThis.fetch(`${edgeBaseUrl}/audit-log`, { headers: throughTheEdge });
+    expect(forwardedApi.status).toBe(401);
+  });
+
+  it('answers Cross-Origin Resource Sharing preflight requests behind the host edge for local and HTTPS origins', async () => {
+    const localPreflight = await globalThis.fetch(`${edgeBaseUrl}/sign-in-codes`, {
+      method: 'OPTIONS',
+      headers: {
+        ...throughTheEdge,
+        origin: 'http://localhost:8081',
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'content-type,x-request-id',
+      },
+    });
+    expect(localPreflight.status).toBe(204);
+    expect(localPreflight.headers.get('access-control-allow-origin')).toBe('http://localhost:8081');
+    expect(localPreflight.headers.get('access-control-allow-headers')).toBe('authorization, content-type, x-request-id');
+
+    const httpsPreflight = await globalThis.fetch(`${edgeBaseUrl}/sign-in-codes`, {
+      method: 'OPTIONS',
+      headers: { ...throughTheEdge, origin: 'https://dashboard.example.com' },
+    });
+    expect(httpsPreflight.status).toBe(204);
+    expect(httpsPreflight.headers.get('access-control-allow-origin')).toBe('https://dashboard.example.com');
+
+    const plainHttpForeign = await globalThis.fetch(`${edgeBaseUrl}/sign-in-codes`, {
+      method: 'OPTIONS',
+      headers: { ...throughTheEdge, origin: 'http://example.com' },
+    });
+    expect(plainHttpForeign.status).toBe(400);
+    expect(plainHttpForeign.headers.get('access-control-allow-origin')).toBeNull();
+
+    const directPreflight = await globalThis.fetch(`${edgeBaseUrl}/sign-in-codes`, {
+      method: 'OPTIONS',
+      headers: { origin: 'http://localhost:8081' },
+    });
+    expect(directPreflight.status).toBe(403);
+  });
+
+  it('restricts host-edge Cross-Origin Resource Sharing origins when ALLOWED_BROWSER_ORIGINS is configured', async () => {
+    const allowed = readAllowedBrowserOrigins({ ALLOWED_BROWSER_ORIGINS: ' https://allowed.example.com , http://localhost:8081 ' });
+    expect(allowed).toEqual(['https://allowed.example.com', 'http://localhost:8081']);
+    expect(readAllowedBrowserOrigins({})).toBeUndefined();
+
+    const restricted = createHostEdgeServer(testApplication().handle, { allowedBrowserOrigins: allowed ?? [] });
+    await new Promise<void>((resolve) => restricted.listen(0, resolve));
+    const restrictedUrl = `http://127.0.0.1:${(restricted.address() as AddressInfo).port}`;
+    try {
+      const permitted = await globalThis.fetch(`${restrictedUrl}/sign-in-codes`, {
+        method: 'OPTIONS',
+        headers: { ...throughTheEdge, origin: 'https://allowed.example.com' },
+      });
+      expect(permitted.status).toBe(204);
+      expect(permitted.headers.get('access-control-allow-origin')).toBe('https://allowed.example.com');
+
+      const blocked = await globalThis.fetch(`${restrictedUrl}/sign-in-codes`, {
+        method: 'OPTIONS',
+        headers: { ...throughTheEdge, origin: 'https://other.example.com' },
+      });
+      expect(blocked.status).toBe(400);
+      expect(blocked.headers.get('access-control-allow-origin')).toBeNull();
+    } finally {
+      await new Promise<void>((resolve) => restricted.close(() => resolve()));
+    }
   });
 });
