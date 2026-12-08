@@ -260,8 +260,11 @@ export { COMMITTEE_ROLES, MAXIMUM_PASSWORD_BYTES, MINIMUM_PASSWORD_LENGTH } from
 export class RecordingSignInCodeSender implements SignInCodeSender {
   private readonly sent: { readonly phone: string; readonly code: string }[] = [];
 
+  constructor(private readonly onSend?: (phone: string, code: string) => void) {}
+
   async send(phone: string, code: string): Promise<void> {
     this.sent.push({ phone, code });
+    this.onSend?.(phone, code);
   }
 
   lastCodeSentTo(phone: string): string | undefined {

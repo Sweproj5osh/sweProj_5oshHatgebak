@@ -14,7 +14,13 @@ const prototype = prototypeMode(process.env);
 const edgeEndsTls = tlsEndsAtHostEdge(process.env);
 const certificate = edgeEndsTls ? undefined : await readTlsCertificate(process.env);
 const database = await openTheDatabase(process.env);
-const application = composeServer({ database, tokenSecret: readTokenSecret(process.env), siteCodeSecret: readSiteCodeSecret(process.env), prototypeMode: prototype });
+const application = composeServer({
+  database,
+  tokenSecret: readTokenSecret(process.env),
+  siteCodeSecret: readSiteCodeSecret(process.env),
+  prototypeMode: prototype,
+  onSignInCode: (phone, code) => console.log(`Sign-in one-time code for ${phone}: ${code}`),
+});
 const port = Number(process.env['PORT'] ?? DEFAULT_PORT);
 
 const bootstrap = await application.bootstrapFirstChair(process.env);
