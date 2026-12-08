@@ -4,7 +4,7 @@ import { createTokenIssuer } from '../../../http/auth/token-issuer';
 import { TEST_TOKEN_SECRET } from '../../../test-support/test-helpers';
 import { FixedClock } from '../../../shared/clock';
 import type { PersonId } from '../../../shared/identifiers';
-import { SIGN_IN_POLICY } from './index';
+import { RecordingSignInCodeSender, SIGN_IN_POLICY } from './index';
 import { createAccountsWorld, NO_SITES, type AccountsWorld } from './testing/accounts-world';
 
 /** Task A1: create a person with a role; sign in by phone and one-time code (fake sender); issue a token. */
@@ -176,5 +176,15 @@ describe('A1 report', () => {
       `A1 report: sign-in success rate ${successes} / ${attempts} (${((100 * successes) / attempts).toFixed(0)} %); ` +
         `lock-out threshold ${SIGN_IN_POLICY.wrongCodesBeforeLockOut} wrong codes, locked for ${SIGN_IN_POLICY.lockOutMinutes} minutes`,
     );
+  });
+
+  it('notifies an observer whenever the recording sender issues a one-time code', async () => {
+    const observed: { readonly phone: string; readonly code: string }[] = [];
+    const sender = new RecordingSignInCodeSender((phone, code) => observed.push({ phone, code }));
+
+    await sender.send(DRIVER_PHONE, '123456');
+
+    expect(sender.lastCodeSentTo(DRIVER_PHONE)).toBe('123456');
+    expect(observed).toEqual([{ phone: DRIVER_PHONE, code: '123456' }]);
   });
 });

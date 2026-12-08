@@ -201,6 +201,8 @@ export interface ApplicationOptions {
    * limits are lifted. main.ts sets it from `PROTOTYPE_MODE`; absent, it is off.
    */
   readonly prototypeMode?: boolean;
+  /** Optional observer called each time a sign-in one-time code is issued, used by `main.ts` to write the code to the server console. */
+  readonly onSignInCode?: (phone: string, code: string) => void;
   /** Who answers live status, bound site and scope in tests. Absent: everyone is live. The server never uses this. */
   readonly accessChecks?: AccessChecks;
   /** Test-only: the ports a test fills with its own fakes, in place of the stand-ins the test application uses. */
@@ -254,7 +256,7 @@ export interface ComposedApplication {
  * modules fill ticketing's site, car-ownership and plate ports (P26 Q8b, P27 Q3, P28 #32–#33).
  */
 export function composeServer(
-  options: Pick<ApplicationOptions, 'database' | 'tokenSecret' | 'siteCodeSecret' | 'signInCodeSecret' | 'clock' | 'moduleDependencies' | 'prototypeMode'>,
+  options: Pick<ApplicationOptions, 'database' | 'tokenSecret' | 'siteCodeSecret' | 'signInCodeSecret' | 'clock' | 'moduleDependencies' | 'prototypeMode' | 'onSignInCode'>,
 ): ComposedApplication {
   return compose(options, {
     chooseAccessChecks: (accounts) => accounts.authorization,
@@ -295,6 +297,7 @@ export function compose(options: ApplicationOptions, standIns: StandIns): Compos
     siteCodeSecret: options.siteCodeSecret ?? options.tokenSecret,
     mapSources,
     prototypeMode: options.prototypeMode === true,
+    ...(options.onSignInCode === undefined ? {} : { onSignInCode: options.onSignInCode }),
   });
   const { accounts, signInCodes } = area2;
   const paymentGateway = options.moduleDependencies?.paymentGateway ?? createFakePaymentGateway();
@@ -471,6 +474,7 @@ interface Area2Construction {
   /** The map's two sources, bound once ticketing and the price list exist (they are built after Area 2). */
   readonly mapSources: FreeSpaceSource & PriceSource;
   readonly prototypeMode: boolean;
+  readonly onSignInCode?: (phone: string, code: string) => void;
 }
 
 interface Area2Modules extends Pick<Area2Construction, 'signInCodeSecret' | 'siteCodeSecret'> {
@@ -484,9 +488,9 @@ interface Area2Modules extends Pick<Area2Construction, 'signInCodeSecret' | 'sit
  * Area 2's three modules over one database, wired the way their ports ask (P26 Q8, P27 Q3): access control gets its
  * SiteLocator from the site registry's tables, the registry gets Authorization, licensing gets both.
  */
-function composeArea2({ database, clock, tokens, carPresence, signInCodeSecret, siteCodeSecret, mapSources, prototypeMode }: Area2Construction): Area2Modules {
+function composeArea2({ database, clock, tokens, carPresence, signInCodeSecret, siteCodeSecret, mapSources, prototypeMode, onSignInCode }: Area2Construction): Area2Modules {
   const sitesStores = createSitesStores();
-  const signInCodes = new RecordingSignInCodeSender();
+  const signInCodes = new RecordingSignInCodeSender(onSignInCode);
   const accounts = createAccountsAndAccessControl({
     database,
     stores: createAccountsStores(),
